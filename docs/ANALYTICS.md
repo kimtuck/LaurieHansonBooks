@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Approach approved by the owner 2026-12-20 |
 | **Date** | 2026-12-20 |
-| **Related** | [PRD](PRD.md) (SEO-12, RPT-04, RPT-07 to RPT-09, MKT-10), [implementation plan](IMPLEMENTATION_PLAN.md) |
+| **Related** | [PRD](PRD.md) (SEO-12, RPT-04, RPT-07 to RPT-09, MKT-10), [implementation plan](IMPLEMENTATION_PLAN.md), [technical design](TECHNICAL_DESIGN.md) |
 
 ## 1. What this should tell us
 
@@ -50,14 +50,14 @@ Steps 4 to 6 are recorded on our server, so ad blockers can't hide them. Step 5 
 | **Conversion rate** | Visits with a paid order ÷ all visits | Overall success |
 | **Step rate** | Visits reaching a step ÷ visits reaching the one before | Finds the weak step |
 | **Checkout completion** | Visits with a paid order ÷ visits that began checkout | Health of the checkout |
-| **Abandoned checkouts** | Checkouts begun and not paid within 24 hours, with cart value | Size of the missed opportunity |
+| **Abandoned checkouts** | Visits that began checkout and had no paid order 24 hours later, with the order's value where one was created | Size of the missed opportunity |
 | **Revenue** | Book and e-book sales after discounts and refunds, without shipping or tax | Sales |
 | **Average order value; items per order** | Revenue ÷ paid orders; items ÷ paid orders | Effect of cross-selling |
-| **Funnel by book and edition** | Steps 2 to 6 for one book, split into print, e-book and pre-order | Compares the books |
+| **Funnel by book and edition** | Steps 2 to 6 for one book. From step 3, also split into print, e-book and pre-order | Compares the books |
 | **Funnel by source** | Every step, grouped by where the visit came from (§6) | Shows which promotion sells, beyond clicks |
 | **Funnel by device** | Phone, tablet or computer | Catches phone problems |
 | **Amazon and library clicks** | Visits that click through to another seller | Sales we can't see. Clicks, not purchases |
-| **Email signups** | Confirmed signups, by page and by book | Audience for *Cara Nose It All* |
+| **Email signups** | Forms sent, by page and book, beside the confirmed total from MailerLite | Audience for *Cara Nose It All* |
 | **Payment failures** | Count and reason | Alerts to a broken checkout |
 | **Top pages; searches that find us** | Page views; clicks from Google Search Console | Visibility |
 
@@ -78,8 +78,8 @@ At this site's traffic the log stays small and simple. If it becomes a burden, P
 **Flow**
 
 1. The first page opened creates a random visit ID, kept in the browser's local storage and replaced after 30 minutes without activity.
-2. The browser sends events to our own address, `/api/events`. A failure here never slows or breaks the page.
-3. The server checks each event against the allowed list, drops bots, and saves it.
+2. The browser sends each page's events together, in one request, to our own address, `/api/events`. A failure here never slows or breaks the page.
+3. The server refuses requests from other sites, checks each event against the allowed list, drops bots, and saves it. See the [technical design](TECHNICAL_DESIGN.md) §7.
 4. At checkout, the visit ID and source are saved with the order. PayPal's confirmation, received by the server, marks the order paid.
 5. Reports read the event log for steps 1 to 5 and the order records for step 6.
 
@@ -89,7 +89,7 @@ At this site's traffic the log stays small and simple. If it becomes a burden, P
 |---|---|
 | `page_view` | Page |
 | `book_view` | Book |
-| `add_to_cart`, `remove_from_cart` | Book, edition, quantity |
+| `add_to_cart`, `remove_from_cart` | Book, edition, whether it's a pre-order, quantity |
 | `begin_checkout` | Items, book total |
 | `payment_started` | Items, book total, shipping |
 | `payment_failed` | Reason category |
@@ -119,6 +119,8 @@ Any link we control should carry tags, in lowercase:
 | QR code at a fair | `?utm_source=event&utm_medium=qr&utm_campaign=2027-spring-fair` |
 
 Without tags, the source is the referring website, such as Google, or "direct" when there is none.
+
+The browser reads the tags and then removes them from the address bar, so a shared link doesn't carry them on, and tagged links still use the cached page.
 
 **Returning buyers:** many people look on one day and buy on another. The browser remembers only the *label* of the first source for 30 days, and sends it with the order. Reports can then show both the first source and the one for the buying visit. This isn't possible when someone changes device or clears their browser.
 
@@ -165,10 +167,11 @@ Traffic starts near zero, so percentages will jump around. Three orders from 100
 
 | When | What |
 |---|---|
-| **With the first book pages** | Event log, `/api/events`, visit ID, sources (including the first-source label), steps 1 and 2, outbound clicks |
-| **With cart and checkout** | Steps 3 to 6, payment failures, visit ID saved with the order |
-| **Before launch** | Funnel report, dashboard summary, exclusions, tests, daily check, privacy wording, Search Console |
-| **After launch** | Reports for sources, books and abandoned checkouts; campaign results |
+| **Stage 1**, foundation | Event log, `/api/events`, visit ID, sources (including the first-source label), page views |
+| **Stage 2**, book pages | Book views, Amazon and library clicks, signups, opt-out |
+| **Stage 3**, checkout | Steps 3 to 6, payment failures, visit ID saved with the order |
+| **Stage 4 and launch** | Funnel report with the number of abandoned checkouts, dashboard summary, top pages, Amazon and library clicks, exclusions, tests, daily check, privacy wording, Search Console |
+| **After launch** | Detailed reports for sources, books and individual abandoned checkouts; campaign results |
 | **Later, if useful** | Search Console figures inside the back office; email campaign revenue (MKT-09) |
 
 Collection must be working **on launch day**. Visits that aren't recorded can't be recovered later.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.14, for review and iteration |
+| **Status** | Draft v0.15, for review and iteration |
 | **Date** | 2026-12-20 |
 | **Project** | Reskin and re-engineer lauriehansonbooks.com |
 | **Decisions needed** | See [§16 Open Questions](#16-open-questions). The first five affect scope the most. |
@@ -199,7 +199,7 @@ The content behind this is already strong:
 |---|---|---|
 | BK-01 | Each page has: cover, gallery, description, age guide, format details (ISBN, pages, binding, dimensions, publisher, date), awards, testimonials specific to that book, and related books | M |
 | BK-02 | The buying panel shows **every way to buy** (see §5.5), with the signed copy as the primary choice | M |
-| BK-03 | Availability states controlled from the back office: *Available*, *Low stock*, *Out of stock (join list)*, *Coming soon*, *Pre-order*, *Retired* | M |
+| BK-03 | Availability states controlled from the back office: *Available*, *Coming soon*, *Pre-order*, *Retired*. Books are printed on demand, so there are no stock states | M |
 | BK-04 | Replace autoplaying carousels with a user-controlled gallery. This is also the presentation on narrow screens (BK-08) | M |
 | BK-05 | "Buy" actions always carry the correct book through to the cart (fixes G1) | M |
 | BK-06 | Short book trailer or read-along video | C |
@@ -284,7 +284,7 @@ The content behind this is already strong:
 | NEW-05 | Support series or book groupings (e.g., "Golden Retriever Stories") | C |
 | NEW-06 | **E-book edition of *Cara Nose It All*.** One purchase includes both the EPUB and PDF files. It goes on sale when the print book is released (expected March 2027), not before. The book page offers two choices: the signed print book, which **includes the e-book at no extra cost**, or the e-book alone. It states plainly that the e-book is a download and isn't signed or dedicated | M |
 | NEW-07 | **E-book delivery:** e-book buyers get secure download links on the confirmation page and by email after payment. Buyers of the print book on this site get the same links, or at release if they pre-ordered. Links go to the buyer, expire or have a download limit, and can be reissued from the back office | M |
-| NEW-08 | **E-books in the cart and fulfilment:** an e-book has no shipping fee, dedication, stock count or signing step. An e-book-only order needs no shipping address. The e-book included with a print copy shows in the cart as included, with no charge | M |
+| NEW-08 | **E-books in the cart and fulfilment:** an e-book has no shipping fee, dedication or signing step. An e-book-only order needs no shipping address. The e-book included with a print copy shows in the cart as included, with no charge | M |
 
 ---
 
@@ -325,7 +325,7 @@ The content behind this is already strong:
 | BO-01 | Secure login on every back-office page and API, with multi-factor authentication | M |
 | BO-02 | Roles: **Owner** (all), **Admin** (all except user management and refunds), **Fulfilment** (orders only) | S |
 | BO-03 | An audit log of who changed orders, prices and refunds, and when | S |
-| BO-04 | Dashboard: orders to fulfil, today and this month's sales, low stock, new inquiries, visitors, and a summary of the sales funnel (RPT-04, RPT-08) | M |
+| BO-04 | Dashboard: orders to fulfil, today and this month's sales, new inquiries, visitors, and a summary of the sales funnel (RPT-04, RPT-08) | M |
 
 ### 7.2 Orders and fulfilment
 
@@ -360,7 +360,7 @@ Checkout started → (Abandoned)
 | BO-31 | Set each book's selling price and list price independently, with optional sale windows and no code needed. A change takes effect immediately **everywhere**: book pages, comparison, cart, checkout and structured data, including pages delivered as pre-rendered HTML (SEO-01). Past orders keep the price paid. Entries are validated, and an unusual value, such as a price above list or a large drop, asks for confirmation | M |
 | BO-32 | Promotions: percent or amount off, free shipping and bundles; with codes, dates and usage limits | S |
 | BO-33 | Configure shipping costs with no code: a base charge, a per-book charge and an optional free-shipping threshold (today: $3 base + $1 per book). Changes apply immediately to the cart, checkout and any shipping costs quoted on the site, so policy text never hard-codes a rate. Past orders keep the shipping charged | M |
-| BO-34 | Track stock per book, adjust for received or event stock, decrement on sale, low-stock alert, and out-of-stock handling | M |
+| BO-34 | ~~Track stock per book~~. **Not needed** (2026-12-20): books are printed on demand, so stock isn't tracked and a book can't sell out | — |
 | BO-35 | Track copies given away and damaged | C |
 | BO-36 | Optional quantity-based shipping tiers and per-book shipping differences (e.g., hardcover vs. softcover), if real postage costs justify them | C |
 
@@ -417,10 +417,10 @@ Sent from an address at the site's domain with SPF, DKIM and DMARC set up. Repli
 | RPT-03 | Sales tax report by period and state | M |
 | RPT-04 | **Sales funnel in the back office:** visit → book view → add to cart → begin checkout → paid, with abandoned checkouts, for a selectable date range. Show counts beside percentages, since percentages mislead at low traffic. "Paid" comes from order records, not the analytics tool. Steps, definitions and method are in [ANALYTICS.md](ANALYTICS.md) | M |
 | RPT-05 | **Giving-back report:** amount owed to the Morris Animal Foundation under the agreed formula, per period | S |
-| RPT-06 | Inventory report, including stock value and copies sold over time | S |
+| RPT-06 | Copies sold over time, by book (no stock report, since books are printed on demand) | S |
 | RPT-07 | Top sources of traffic and buyers | S |
-| RPT-08 | **Visitor counts in the back office:** visitors and page views over time, top pages, and outbound Amazon and catalog clicks (those sales happen elsewhere, so clicks are the only signal). All analytics appear inside the back office, behind its login (BO-01), so nobody needs a separate tool | M |
-| RPT-09 | Staff visits, test orders (BO-45) and known bots are excluded. The reports state that visitor counts are estimates, because of ad blockers and bots, while order counts are exact | M |
+| RPT-08 | **Visit counts in the back office:** visits and page views over time, top pages, and outbound Amazon and catalog clicks (those sales happen elsewhere, so clicks are the only signal). All analytics appear inside the back office, behind its login (BO-01), so nobody needs a separate tool | M |
+| RPT-09 | Staff visits, test orders (BO-45) and known bots are excluded. The reports state that visit counts are estimates, because of ad blockers and bots, while order counts are exact | M |
 
 ---
 
@@ -486,7 +486,7 @@ Data retention: keep financial records for the period the accountant advises; pr
 - **SEC-06 (M):** Input validation, output escaping (especially dedications), CSRF protection, rate limiting, bot protection on forms, security headers and HTTPS only.
 - **SEC-07 (M):** Automated dependency updates; no end-of-life runtimes.
 - **SEC-08 (M):** No test or sandbox mode can be switched on through a public URL in production.
-- **SEC-09 (S):** Review the repository's public visibility. Recommended: private.
+- **SEC-09 (S):** Review the repository's public visibility. **Decided 2026-12-20: it stays public.** No secrets or security details are kept in it.
 
 ### 9.4 Privacy and compliance
 
@@ -592,7 +592,7 @@ If Option C is chosen:
 
 ## 14. Delivery Phases
 
-The build order, tools and stages are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). It defers some **M** items until after launch so that pre-orders can open sooner, as approved by the owner on 2026-12-20. Where it differs from the table below, the plan applies.
+The build order, tools and stages are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). It defers some **M** items until after launch so that pre-orders can open sooner, as approved by the owner on 2026-12-20. Where it differs from the table below, the plan applies. How it is built is in [TECHNICAL_DESIGN.md](TECHNICAL_DESIGN.md).
 
 | Phase | Contents | Exit criteria |
 |---|---|---|
@@ -632,7 +632,7 @@ The recommended default applies if nothing else is decided. Answers should be re
 |---|---|---|---|---|
 | **Q1** | **How many orders a year are there, and what's a sensible monthly running budget and build budget?** Who maintains the site? | Owner | Measure from Firestore and PayPal, then choose Option B or C | Partial: no traffic today (2026-11-06). Budget, 2026-12-20: run on free plans wherever possible; tools approved (implementation plan §3). Order history and maintainer still open |
 | **Q2** | **What's the online catalog site for libraries and schools?** Links for both books? Are both books listed? | Laurie | Needed for launch | |
-| **Q3** | **What's the long-term pricing?** Is $5 permanent, a promotion, or clearance? What is the cost per copy and shipping cost? | Laurie | Decide before launch; show a truthful list price | Answered 2026-11-06: $5 is a deliberate discount to recoup costs on surplus copies of the first two books. Price and shipping are configurable (BO-31, BO-33). Still needed: copies on hand per book, to set starting stock (BO-34) |
+| **Q3** | **What's the long-term pricing?** Is $5 permanent, a promotion, or clearance? What is the cost per copy and shipping cost? | Laurie | Decide before launch; show a truthful list price | Answered 2026-11-06: $5 is a deliberate discount to recoup costs on surplus copies of the first two books. Price and shipping are configurable (BO-31, BO-33). 2026-12-20: books are printed on demand, so no stock count is needed (BO-34) |
 | **Q4** | **Does Laurie want to write regular emails herself?** Is there an existing mailing list or service? | Laurie | Use a low-cost service; start with a few automations | |
 | **Q5** | How much follow-up feels right? Are abandoned-checkout emails acceptable? May past buyers get one invitation to join? | Laurie | One reminder only; one invitation only | |
 | **Q6** | Amazon: Is the Good Girl, Karma listing live? Should the signed copy be positioned as "the better option"? Affiliate program? | Laurie | Link all; no affiliate tag at launch | |
@@ -700,6 +700,7 @@ Confirm each with Laurie before publication.
 
 | Version | Date | Notes |
 |---|---|---|
+| 0.15 | 2026-12-20 | Owner answers: books are printed on demand, so stock isn't tracked (BK-03, BO-04, BO-34, RPT-06, Q3); the repository stays public (SEC-09); a pre-order is charged shipping like any other book; order limits confirmed; no early signup page ([technical design](TECHNICAL_DESIGN.md)) |
 | 0.14 | 2026-12-20 | Owner approved postponing eight must-have items until after launch (implementation plan §5) |
 | 0.13 | 2026-12-20 | Owner decisions: *Cara Nose It All* pre-order price $15.95 (Q13, Q21); tools and free-plan goal (Q1); our own analytics counting visits, with no cookie popup (§11) |
 | 0.12 | 2026-12-20 | Linked the proposed implementation plan and analytics design (§11, §14, RPT-04) |

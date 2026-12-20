@@ -10,7 +10,7 @@ const description =
 useSeoMeta({ title, description, ogTitle: title, ogDescription: description, ogType: 'website' })
 
 const steps = [
-  { title: 'Write your message', text: "Add a dedication to each copy at checkout, or leave it blank for Laurie's signature only." },
+  { title: 'Write your message', text: "Add a dedication to each copy in your cart, or leave it blank for Laurie's signature only." },
   { title: 'Laurie signs it', text: 'She writes your message by hand on the title page, in her own pen.' },
   { title: "It's on its way", text: 'We ship from Minnesota within 1 week of receiving your order. Pre-orders ship when the book is released.' },
 ]

@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Tools (§3) and postponed items (§5) approved by the owner 2026-12-20 |
 | **Date** | 2026-12-20 |
-| **Related** | [PRD](PRD.md), [analytics](ANALYTICS.md), [Amazon topics](AMAZON.md) |
+| **Related** | [PRD](PRD.md), [technical design](TECHNICAL_DESIGN.md) (how to build it), [analytics](ANALYTICS.md), [Amazon topics](AMAZON.md) |
 
 The PRD says **what** to build. This plan says in what order, with which tools, and how we know each stage is done. IDs such as CHK-11 refer to the PRD.
 
@@ -41,7 +41,7 @@ Limits were looked up on 2026-12-20, partly from third-party sites. Confirm each
 **Living within the free plans**
 
 - **Netlify:** each release to the live site costs 15 credits and each GB of traffic costs 20, with small charges for requests and server time. Six releases and 2,000 visits would use very roughly half the allowance. So we test on preview addresses, group changes into fewer releases, keep images small, and check usage weekly. Move to the next plan ($9 a month) for busy periods such as the *Cara* launch and the holidays, when being offline would cost sales. If the existing account is on an older plan, its limits may differ.
-- **Supabase pausing:** the daily analytics check (ANALYTICS.md §8) uses the database, which should keep it awake. An alert warns us if it ever pauses.
+- **Supabase pausing:** a small daily job uses both databases, from stage 1, which should keep them awake. An alert warns us if one pauses.
 - **Supabase backups:** we make our own encrypted copy every night and store it privately, never in this public repository. A restore is tested before launch (NFR-21).
 - **Two projects** is exactly enough for one test and one live database.
 
@@ -84,9 +84,11 @@ A second provider such as Stripe isn't needed at launch. It would add another ac
 ### Stage 1: Foundation
 
 - Test and live environments, secrets, automated tests, preview addresses and nightly backups
-- Apply for PayPal Expanded Checkout
-- Database tables: books, editions, prices, shipping rule, orders, order items, shipments, events
-- Book details move from `books.ts` into the database
+- Daily job that keeps both free databases awake
+- Owner applies for PayPal Expanded Checkout
+- Supabase projects in the region chosen in the [technical design](TECHNICAL_DESIGN.md) §1, and the other choices in its §10 that are hard to change later
+- Stage 1 tables (books, editions, shipping rule, settings, staff, events). Later tables arrive with the stage that needs them, but follow the full design agreed now
+- Book details move from `books.ts` into the database; pages switch from fixed files to server-produced and cached, with a built-in copy of the catalog for when the database can't be reached
 - **Analytics:** event log, `/api/events`, visit ID and source, with page views recorded on the front page
 
 **Done when:** the front page runs from the database on a preview address, and a visit to it appears in the event log.
@@ -95,16 +97,18 @@ A second provider such as Stripe isn't needed at launch. It would add another ac
 
 - Three book pages, the books list with comparison and "who is this for?" (BK-01 to BK-05, CHO-01 to CHO-03)
 - Picture gallery first. The page-turning viewer (BK-07) follows after launch, since the gallery is also its fallback
-- *Cara* page: list price, pre-order price, expected date, e-book note and email signup (NEW-02, NEW-03, NEW-06, WEB-05)
-- About, signed copies, libraries and schools, contact, policies, and a real 404 page
+- Email signup on the front page as well as the *Cara* page (WEB-05)
+- *Cara* page: list price, pre-order price, expected date, e-book note and email signup (NEW-02, NEW-03, NEW-06)
+- About, signed copies, libraries and schools, contact with notification emails (EM-05), policies with an analytics opt-out, and a real 404 page
+- Keyword research before writing titles and descriptions (SEO-13)
 - Search basics: titles, descriptions, structured data, sitemap, and redirects from old addresses (SEO-01 to SEO-10)
 - **Analytics:** book views, Amazon and library clicks, signups
 
-**Done when:** every link works, pages pass the accessibility and speed targets on a phone, and Laurie has approved the wording.
+**Done when:** every link works (buying buttons stay switched off until stage 3), pages pass the accessibility and speed targets on a phone, and Laurie has approved the wording.
 
 ### Stage 3: Cart, checkout and pre-orders
 
-- Cart with a dedication for each copy (CHK-01, CHK-03)
+- Cart with a dedication for each copy, and an order limit (CHK-01, CHK-03, CHK-10)
 - Checkout with shipping, tax, PayPal, Venmo and cards (CHK-02, CHK-05, CHK-06, CHK-13, CHK-14, CHK-16), plus Apple Pay and Google Pay if PayPal approves them (CHK-07)
 - The server records payment from PayPal's notification, even if the buyer closes the page (CHK-12)
 - Pre-orders: paid when ordered, the expected date shown before payment, and kept apart from orders to ship now
@@ -118,17 +122,18 @@ A second provider such as Stripe isn't needed at launch. It would add another ac
 - Staff sign-in with MFA (BO-01)
 - Orders: list, detail, signing sheet, packing slip, mark as shipped, shipping email (BO-10 to BO-13, BO-15, BO-17, EM-02)
 - Refunds made in PayPal are reflected on the order, and the customer is emailed (EM-03)
-- Edit prices, the pre-order price, shipping charges and stock (BO-31, BO-33, BO-34)
-- **Analytics:** sales funnel report, dashboard summary, and exclusion of staff and test activity (RPT-04, RPT-08, RPT-09, BO-04, BO-45)
+- Edit prices, the pre-order price and shipping charges (BO-31, BO-33). No stock tracking: books are printed on demand
+- **Analytics:** sales funnel report with the number of abandoned checkouts, dashboard summary, top pages, Amazon and library clicks, and exclusion of staff and test activity (RPT-04, RPT-08, RPT-09, BO-04, BO-45)
 
 **Done when:** Laurie handles a practice order from email alert to shipped without help, and the funnel report matches a scripted set of test visits and orders.
 
 ### Stage 5: Launch
 
 - Real low-value purchases and refunds with each payment method (LCH-01)
-- Old orders imported and checked against PayPal (MIG-02 to MIG-04)
+- Old orders imported and checked against PayPal (MIG-02 to MIG-04). Needs the export from stage 0. Past customers aren't added to the newsletter (MIG-05)
+- Short owner's guide and technical runbook (NFR-27)
 - Search Console, error alerts and the daily analytics check switched on
-- Netlify switched to `site/`, with the old version kept ready to restore (LCH-04)
+- Domain moved to the new Netlify project, with the old one kept ready to restore (LCH-04). The old database is retired once the import is verified (MIG-06)
 - Remaining LCH items, with final approval from Laurie
 
 **Done when:** a real order has gone from payment to shipping on the new site, and it appears in the funnel report.
@@ -148,7 +153,7 @@ A second provider such as Stripe isn't needed at launch. It would add another ac
 
 Chosen in order of what the funnel shows. Candidates:
 
-- Reports for sources, books and abandoned checkouts
+- Detailed reports for sources, books and individual abandoned checkouts
 - The postponed items in §5
 - Newsletter automations: review request, cross-sell, abandoned checkout (MKT-02 to MKT-06)
 - Promotions (BO-32)
@@ -162,7 +167,7 @@ Approved by the owner 2026-12-20. The PRD marks these as must-haves. Postponing 
 |---|---|---|
 | **Page-turning viewer** (CHO-04, BK-07 to BK-10) | Book pages that turn like a real open book | A simple picture gallery of the same pages |
 | **Manual order entry** (BO-14) | Adding sales from fairs, cash or checks to the system | Keep a list; enter them later |
-| **Book editor** (BO-30, NEW-01) | Adding a book or changing its text and pictures without a developer | A developer makes the change. Laurie can still edit prices, shipping and stock herself |
+| **Book editor** (BO-30, NEW-01) | Adding a book or changing its text and pictures without a developer | A developer makes the change. Laurie can still edit prices and shipping herself |
 | **Customer records** (BO-40) | A page for each customer with their order history | Search the orders by name or email |
 | **Detailed sales reports** (RPT-01) | Sales by period, book and channel | The dashboard shows orders and revenue |
 | **Spreadsheet export** (RPT-02) | Downloading orders for bookkeeping | A developer exports them on request |
@@ -176,7 +181,7 @@ Every other must-have is due by launch, or by the *Cara* release for e-book item
 ## 6. What depends on what
 
 ```
-Stage 0  (independent, start now)
+Stage 0  (independent, except that stage 5 needs its order export)
 Stage 1 → Stage 2 → Stage 3 → Stage 4 → Stage 5 → Stage 7
                                             ↓
                                   Stage 6 (also needs the finished book)
@@ -195,7 +200,6 @@ Stage 1 → Stage 2 → Stage 3 → Stage 4 → Stage 5 → Stage 7
 | Stage 3 | Shipping fee | Owner | Today's $3 plus $1 per book |
 | Stage 3 | What happens if the March date slips (Q21) | Owner | New date emailed, refund offered |
 | Stage 3 | Sales tax, including on e-books (CMP-01) | Accountant | **Blocks launch** |
-| Stage 4 | Copies on hand of each book | Laurie | Stock tracking off until counted |
 | Stage 5 | Privacy, returns and shipping policies approved | Laurie | Blocks launch |
 | Stage 6 | Final e-book files, cover and price (Q24) | Laurie | $1.99 placeholder price |
 
@@ -204,10 +208,10 @@ Stage 1 → Stage 2 → Stage 3 → Stage 4 → Stage 5 → Stage 7
 | Risk | How the plan handles it |
 |---|---|
 | Pre-orders open too late to matter | Checkout comes before other features; the rest is deferred to stage 7 |
-| The release date slips after people have paid | Expected date shown before payment; refund offered |
+| The release date slips after people have paid | Expected date shown before payment; offering a refund is proposed but not yet decided (Q21) |
 | A paid order goes missing | Server records payment; monthly comparison with PayPal |
 | Few visitors, so the funnel says little | Show counts, avoid early conclusions, and promote alongside the build |
-| A free plan runs out and the site goes offline | Weekly usage check, few releases, and a paid month for busy periods |
+| A free plan runs out and the site goes offline | Weekly usage check, a usage alert, few releases, a guarded event address, and a paid month for busy periods |
 | Too much to maintain | One app and few services; features added only when the funnel supports them |
 
 ## 9. Next step
