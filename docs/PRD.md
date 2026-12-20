@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.9, for review and iteration |
+| **Status** | Draft v0.11, for review and iteration |
 | **Date** | 2026-12-20 |
 | **Project** | Reskin and re-engineer lauriehansonbooks.com |
 | **Decisions needed** | See [§16 Open Questions](#16-open-questions). The first five affect scope the most. |
@@ -134,7 +134,7 @@ Based on a review of this repository and the live site on 2026-11-05. The last c
 
 - Native mobile apps
 - Customer login accounts (guest checkout with emailed order links instead; see Q8)
-- E-books, audiobooks and digital delivery
+- Audiobooks, and e-books of titles other than *Cara Nose It All* (see NEW-06)
 - International shipping (see Q11)
 - Importing Amazon or catalog sales automatically (manual entry only, see BO-46)
 - Non-book merchandise (the catalog shouldn't prevent it later)
@@ -213,7 +213,7 @@ The content behind this is already strong:
 | ID | Requirement | Pri |
 |---|---|---|
 | CH-01 | **Direct:** add to cart for a signed copy with an optional dedication | M |
-| CH-02 | **Amazon:** a link per book, per format, set in the back office. Treasure's Gift's is known; Good Girl, Karma's is needed | M |
+| CH-02 | **Amazon:** a link per book, per format, set in the back office. Treasure's Gift's is known; Good Girl, Karma's is needed. Matters to do with selling on Amazon itself are tracked in [AMAZON.md](AMAZON.md) | M |
 | CH-03 | **Libraries and schools:** a link to the catalog site per book, shown on book pages and the libraries page. **URL needed from Laurie (Q2)** | M |
 | CH-04 | Links open in a new tab, are labeled clearly, and are tracked as analytics events | M |
 | CH-05 | Hide a channel automatically for a book that isn't sold there, rather than showing a dead link | M |
@@ -282,6 +282,9 @@ The content behind this is already strong:
 | NEW-03 | Pre-orders, starting with *Cara Nose It All*: payment when ordering, at a pre-order price set separately from (and below) the list price; shipped at release; shown separately in fulfilment. The landing page cover image shows the title, "Coming soon" and "Pre-order" | M |
 | NEW-04 | A launch campaign to the notify-me list, then all subscribers, then past customers (MKT-06) | S |
 | NEW-05 | Support series or book groupings (e.g., "Golden Retriever Stories") | C |
+| NEW-06 | **E-book edition of *Cara Nose It All*.** One purchase includes both the EPUB and PDF files. It goes on sale when the print book is released (expected March 2027), not before. The book page offers two choices: the signed print book, which **includes the e-book at no extra cost**, or the e-book alone. It states plainly that the e-book is a download and isn't signed or dedicated | M |
+| NEW-07 | **E-book delivery:** e-book buyers get secure download links on the confirmation page and by email after payment. Buyers of the print book on this site get the same links, or at release if they pre-ordered. Links go to the buyer, expire or have a download limit, and can be reissued from the back office | M |
+| NEW-08 | **E-books in the cart and fulfilment:** an e-book has no shipping fee, dedication, stock count or signing step. An e-book-only order needs no shipping address. The e-book included with a print copy shows in the cart as included, with no charge | M |
 
 ---
 
@@ -427,14 +430,15 @@ Core records (a conceptual sketch, not a final design):
 
 | Record | Key contents |
 |---|---|
-| **Book** | Title, slug, descriptions, age guide, ISBNs, format, images, status, SEO text |
-| **Offer/Price** | Book, price, list price, sale dates |
+| **Book** | Title, slug, descriptions, age guide, images, status, SEO text |
+| **Edition** | Book, format (hardcover, softcover, e-book), ISBN, availability, e-book files (EPUB, PDF) |
+| **Offer/Price** | Edition, price, list price, sale dates |
 | **Shipping rule** | Base charge, per-book charge, free-shipping threshold, effective date |
 | **Retail link** | Book, retailer or catalog, URL, label, order |
-| **Inventory** | Book, on-hand count, reorder level, adjustments log |
+| **Inventory** | Print edition, on-hand count, reorder level, adjustments log |
 | **Customer** | Name, email, addresses, tags, marketing status |
 | **Order** | Number (non-guessable public token), status, totals, tax, shipping, channel, payment references, notes, timeline |
-| **Order item** | Book, unit price at the time of sale, **dedication for this copy**, signed flag, fulfilment status |
+| **Order item** | Edition, unit price at the time of sale, **dedication for this copy**, signed flag, fulfilment status |
 | **Shipment** | Order, carrier, tracking, date |
 | **Promotion** | Code, rules, dates, usage |
 | **Testimonial** | Text, attribution, book, permission, published flag |
@@ -490,7 +494,7 @@ Data retention: keep financial records for the period the accountant advises; pr
 
 | ID | Topic | Requirement |
 |---|---|---|
-| CMP-01 | **Sales tax** | Confirm with an accountant whether tax is owed on sales and where, then calculate it at checkout. Minnesota nexus is the starting point. |
+| CMP-01 | **Sales tax** | Confirm with an accountant whether tax is owed on sales and where, then calculate it at checkout. Minnesota nexus is the starting point. Ask about e-books too, since states may tax downloads differently from printed books. |
 | CMP-02 | **Email (CAN-SPAM)** | Working unsubscribe, accurate sender and a physical postal address in marketing email. **Suggest a P.O. box or similar rather than a home address.** |
 | CMP-03 | **Children's privacy** | The site is aimed at adult buyers and doesn't knowingly collect data from children under 13. Dedications often name children, so handle them carefully (MKT-11, §8). |
 | CMP-04 | **Discount wording** | A list price with a steep discount is standard for self-published books and stays. Show a true list price (e.g., one printed on the book or used by retailers), labeled "List price". The owner confirmed $13.95 and $16.95 are accurate (2026-12-20). Avoid "Normally $13.95": it implies the book usually sold at that price here, while $5 has run since late 2024. Same layout, safer word. |
@@ -636,7 +640,7 @@ The recommended default applies if nothing else is decided. Answers should be re
 | **Q10** | **Is Laurie registered to collect sales tax? Is she operating as a business entity?** | Laurie / accountant | Accountant review before launch | |
 | **Q11** | Ship outside the U.S.? | Laurie | U.S. only; Canada later if requested | |
 | **Q12** | How long should dedications be retained? | Owner | 24 months | |
-| **Q13** | **What's known about Book 3?** Title, audience, format, publication date, and may it be publicized now? | Laurie | Coming-soon page once a title can be shared | Partial, 2026-12-20: *Cara Nose It All*, for ages 8–18 (previously 12–18); coming soon, with pre-orders; list price $17.95, with a lower pre-order price to be set; expected March 2027. Format and final cover still open |
+| **Q13** | **What's known about Book 3?** Title, audience, format, publication date, and may it be publicized now? | Laurie | Coming-soon page once a title can be shared | Partial, 2026-12-20: *Cara Nose It All*, for ages 8–18 (previously 12–18); coming soon, with pre-orders; list price $17.95, with a lower pre-order price to be set; expected March 2027. An e-book edition (EPUB and PDF) will be available when the print book is (Q24). Print format and final cover still open |
 | Q14 | Exact Morris Animal Foundation arrangement: What share of proceeds, which books, and which sales channels? Is the logo approved? | Laurie | Don't publish until confirmed | |
 | Q15 | Is the audience for school visits or speaking worth a dedicated offer? | Laurie | Inquiry form only | |
 | Q16 | Other awards, press or reviews? (e.g., contest entries) Which testimonials apply to which book? | Laurie | Use only confirmed items | Partial, 2026-12-20: testimonials may be used; matching them to books comes later |
@@ -646,6 +650,7 @@ The recommended default applies if nothing else is decided. Answers should be re
 | **Q21** | **When are buyers charged for a *Cara Nose It All* pre-order?** When they order, or when it ships (expected March 2027)? What happens if the date slips? | Owner / Laurie | Charge when ordering (NEW-03), show the expected date before payment, and offer a refund if it slips | Partial, 2026-12-20: buyers pay when they order, at a pre-order price below the $17.95 list price. Still needed: the pre-order price, and what happens if March 2027 slips |
 | **Q22** | **What can the front page promise about shipping?** Tracking, price-free gift orders and delivery time were in the mockup and are left off the page until confirmed (see Q7, Q9, CHK-08) | Laurie | Promise only that books are mailed from Minnesota | Partial, 2026-12-20: a shipping fee is charged, and orders ship within 1 week. Tracking and price-free gift orders not promised unless confirmed |
 | **Q23** | **Can we have the real front cover of *Good Girl, Karma*?** The site uses an inside illustration with our own lettering, which may not match the book buyers receive | Laurie | Needed for launch | 2026-12-20: the actual cover is not available yet |
+| **Q24** | **How will the *Cara Nose It All* e-book be sold?** Price, timing, files, other stores, and a print and e-book bundle? | Owner / Laurie | Sell it here, with an Amazon link as well | Mostly answered, 2026-12-20: on sale only once the print book is available; $1.99 as a placeholder price; one purchase includes EPUB and PDF; the print book includes the e-book, which serves as the bundle; also sold on Amazon, shown as a link (CH-02). Still needed: the final price, and confirmation that the Amazon listing isn't enrolled in KDP Select, which requires the e-book to be sold only on Amazon |
 | **Q20** | **How much of each book should visitors be able to page through?** The whole book, or a sample? The current site shows 4 of *Good Girl, Karma*'s 15 pages. Can *Treasure's Gift* interior pages be supplied as images? | Laurie | A sample of about a third, ending at a "get the signed copy" prompt; set per book | |
 
 ---
@@ -664,6 +669,7 @@ The recommended default applies if nothing else is decided. Answers should be re
 - [ ] Shipping, returns and privacy policy text
 - [ ] Business mailing address for marketing email; a public contact email at the domain
 - [ ] Book 3 details and artwork, when they can be shared
+- [ ] Final *Cara Nose It All* e-book files (EPUB and PDF), and the e-book's ISBN if it has one
 
 ---
 
@@ -692,6 +698,8 @@ Confirm each with Laurie before publication.
 
 | Version | Date | Notes |
 |---|---|---|
+| 0.11 | 2026-12-20 | E-book answers: on sale with the print book, $1.99 placeholder price, both files in one purchase, included free with the print book, also on Amazon (NEW-06 to NEW-08, Q24) |
+| 0.10 | 2026-12-20 | E-book edition of *Cara Nose It All* in EPUB and PDF, moved into scope (§4, NEW-06 to NEW-08, §8, Q13, Q24, CMP-01) |
 | 0.9 | 2026-12-20 | Owner answers: $17.95 is the list price of *Cara Nose It All*, with a lower pre-order price paid when ordering (NEW-03, Q13, Q21); orders ship within 1 week, with a shipping fee (Q9, Q22) |
 | 0.8 | 2026-12-20 | Owner answers: *Cara Nose It All* is $17.95, expected March 2027 (Q13, Q21); testimonial permission (CMP-06); list prices (CMP-04); AKC award name |
 | 0.7 | 2026-12-20 | Front page design review: added Q21 to Q23 (pre-order terms, shipping promises, *Good Girl, Karma* cover); *Treasure's Gift* illustrator found on its cover (Appendix A) |
