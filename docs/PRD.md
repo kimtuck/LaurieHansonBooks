@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.11, for review and iteration |
+| **Status** | Draft v0.14, for review and iteration |
 | **Date** | 2026-12-20 |
 | **Project** | Reskin and re-engineer lauriehansonbooks.com |
 | **Decisions needed** | See [§16 Open Questions](#16-open-questions). The first five affect scope the most. |
@@ -239,7 +239,7 @@ The content behind this is already strong:
 | CHK-04 | Live preview of the dedication | C |
 | CHK-05 | Show book total, shipping, tax and grand total before payment | M |
 | CHK-06 | Accept PayPal and Venmo, plus cards directly. Payment details never touch this site's servers | M |
-| CHK-07 | Apple Pay and Google Pay | S |
+| CHK-07 | Apple Pay and Google Pay, through the PayPal account if approved | S |
 | CHK-08 | Separate billing and shipping details, and "This is a gift" with an optional note and no prices on the packing slip | S |
 | CHK-09 | Support promo codes (BO-32) | S |
 | CHK-10 | Replace the 5-book limit with a configurable limit; beyond that, invite a bulk inquiry | M |
@@ -415,7 +415,7 @@ Sent from an address at the site's domain with SPF, DKIM and DMARC set up. Repli
 | RPT-01 | Sales by period, by book and by channel (web, event, manual), with units, revenue, shipping and refunds | M |
 | RPT-02 | CSV export of orders, customers and sales for bookkeeping | M |
 | RPT-03 | Sales tax report by period and state | M |
-| RPT-04 | **Sales funnel in the back office:** visit → book view → add to cart → begin checkout → paid, with abandoned checkouts, for a selectable date range. Show counts beside percentages, since percentages mislead at low traffic. "Paid" comes from order records, not the analytics tool | M |
+| RPT-04 | **Sales funnel in the back office:** visit → book view → add to cart → begin checkout → paid, with abandoned checkouts, for a selectable date range. Show counts beside percentages, since percentages mislead at low traffic. "Paid" comes from order records, not the analytics tool. Steps, definitions and method are in [ANALYTICS.md](ANALYTICS.md) | M |
 | RPT-05 | **Giving-back report:** amount owed to the Morris Animal Foundation under the agreed formula, per period | S |
 | RPT-06 | Inventory report, including stock value and copies sold over time | S |
 | RPT-07 | Top sources of traffic and buyers | S |
@@ -547,7 +547,7 @@ Data retention: keep financial records for the period the accountant advises; pr
 | Email (marketing) | MailerLite, Kit, Mailchimp or similar | Q4 |
 | Sales tax | Simple rules or a tax service, per the accountant | CMP-01 |
 | Shipping | Manual to begin, then Pirate Ship, Shippo or similar | Q7 |
-| Analytics | Plausible, Fathom or GA4 | Must offer a reporting API or equivalent so RPT-04 and RPT-08 can appear in the back office. Confirm this, and the plan it requires, before choosing. A small first-party event log is the fallback |
+| Analytics | Plausible, Fathom or GA4 | Must offer a reporting API or equivalent so RPT-04 and RPT-08 can appear in the back office. Confirm this, and the plan it requires, before choosing. A small first-party event log is the approved choice; see [ANALYTICS.md](ANALYTICS.md) |
 | Search | Google Search Console, Bing Webmaster Tools, Merchant Center | |
 | Retail links | Amazon; library/school catalog (Q2) | Links only |
 | Monitoring | Sentry or similar; uptime monitor | |
@@ -592,6 +592,8 @@ If Option C is chosen:
 
 ## 14. Delivery Phases
 
+The build order, tools and stages are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). It defers some **M** items until after launch so that pre-orders can open sooner, as approved by the owner on 2026-12-20. Where it differs from the table below, the plan applies.
+
 | Phase | Contents | Exit criteria |
 |---|---|---|
 | **0. Immediate fixes (now, independent of the redesign)** | SEC-01, SEC-02, SEC-09; confirm hosting; back up Firestore. These protect existing customer data, so they stay urgent even with no traffic. Fixing the current site's buying flow (G1, Amazon links) is worthwhile only if the rebuild will take a long time | Secrets rotated, data access verified, and backup confirmed |
@@ -628,7 +630,7 @@ The recommended default applies if nothing else is decided. Answers should be re
 
 | # | Question | For | Recommended default | Answer |
 |---|---|---|---|---|
-| **Q1** | **How many orders a year are there, and what's a sensible monthly running budget and build budget?** Who maintains the site? | Owner | Measure from Firestore and PayPal, then choose Option B or C | Partial: no traffic today (2026-11-06). Order history, budget and maintainer still open |
+| **Q1** | **How many orders a year are there, and what's a sensible monthly running budget and build budget?** Who maintains the site? | Owner | Measure from Firestore and PayPal, then choose Option B or C | Partial: no traffic today (2026-11-06). Budget, 2026-12-20: run on free plans wherever possible; tools approved (implementation plan §3). Order history and maintainer still open |
 | **Q2** | **What's the online catalog site for libraries and schools?** Links for both books? Are both books listed? | Laurie | Needed for launch | |
 | **Q3** | **What's the long-term pricing?** Is $5 permanent, a promotion, or clearance? What is the cost per copy and shipping cost? | Laurie | Decide before launch; show a truthful list price | Answered 2026-11-06: $5 is a deliberate discount to recoup costs on surplus copies of the first two books. Price and shipping are configurable (BO-31, BO-33). Still needed: copies on hand per book, to set starting stock (BO-34) |
 | **Q4** | **Does Laurie want to write regular emails herself?** Is there an existing mailing list or service? | Laurie | Use a low-cost service; start with a few automations | |
@@ -640,14 +642,14 @@ The recommended default applies if nothing else is decided. Answers should be re
 | **Q10** | **Is Laurie registered to collect sales tax? Is she operating as a business entity?** | Laurie / accountant | Accountant review before launch | |
 | **Q11** | Ship outside the U.S.? | Laurie | U.S. only; Canada later if requested | |
 | **Q12** | How long should dedications be retained? | Owner | 24 months | |
-| **Q13** | **What's known about Book 3?** Title, audience, format, publication date, and may it be publicized now? | Laurie | Coming-soon page once a title can be shared | Partial, 2026-12-20: *Cara Nose It All*, for ages 8–18 (previously 12–18); coming soon, with pre-orders; list price $17.95, with a lower pre-order price to be set; expected March 2027. An e-book edition (EPUB and PDF) will be available when the print book is (Q24). Print format and final cover still open |
+| **Q13** | **What's known about Book 3?** Title, audience, format, publication date, and may it be publicized now? | Laurie | Coming-soon page once a title can be shared | Partial, 2026-12-20: *Cara Nose It All*, for ages 8–18 (previously 12–18); coming soon, with pre-orders; list price $17.95, pre-order price $15.95; expected March 2027. An e-book edition (EPUB and PDF) will be available when the print book is (Q24). Print format and final cover still open |
 | Q14 | Exact Morris Animal Foundation arrangement: What share of proceeds, which books, and which sales channels? Is the logo approved? | Laurie | Don't publish until confirmed | |
 | Q15 | Is the audience for school visits or speaking worth a dedicated offer? | Laurie | Inquiry form only | |
 | Q16 | Other awards, press or reviews? (e.g., contest entries) Which testimonials apply to which book? | Laurie | Use only confirmed items | Partial, 2026-12-20: testimonials may be used; matching them to books comes later |
 | Q17 | Who owns the domain, DNS, PayPal, Firebase, Netlify, Azure and GitHub accounts? Can Laurie get access to all of them? | Owner | Document all; shared password manager | |
 | Q18 | Is Azure still used? | Owner | Retire it if not | |
 | Q19 | Is there an existing brand or logo that must be kept? | Laurie | Create a simple wordmark | |
-| **Q21** | **When are buyers charged for a *Cara Nose It All* pre-order?** When they order, or when it ships (expected March 2027)? What happens if the date slips? | Owner / Laurie | Charge when ordering (NEW-03), show the expected date before payment, and offer a refund if it slips | Partial, 2026-12-20: buyers pay when they order, at a pre-order price below the $17.95 list price. Still needed: the pre-order price, and what happens if March 2027 slips |
+| **Q21** | **When are buyers charged for a *Cara Nose It All* pre-order?** When they order, or when it ships (expected March 2027)? What happens if the date slips? | Owner / Laurie | Charge when ordering (NEW-03), show the expected date before payment, and offer a refund if it slips | Partial, 2026-12-20: buyers pay when they order, at the $15.95 pre-order price (list price $17.95). Still needed: what happens if March 2027 slips |
 | **Q22** | **What can the front page promise about shipping?** Tracking, price-free gift orders and delivery time were in the mockup and are left off the page until confirmed (see Q7, Q9, CHK-08) | Laurie | Promise only that books are mailed from Minnesota | Partial, 2026-12-20: a shipping fee is charged, and orders ship within 1 week. Tracking and price-free gift orders not promised unless confirmed |
 | **Q23** | **Can we have the real front cover of *Good Girl, Karma*?** The site uses an inside illustration with our own lettering, which may not match the book buyers receive | Laurie | Needed for launch | 2026-12-20: the actual cover is not available yet |
 | **Q24** | **How will the *Cara Nose It All* e-book be sold?** Price, timing, files, other stores, and a print and e-book bundle? | Owner / Laurie | Sell it here, with an Amazon link as well | Mostly answered, 2026-12-20: on sale only once the print book is available; $1.99 as a placeholder price; one purchase includes EPUB and PDF; the print book includes the e-book, which serves as the bundle; also sold on Amazon, shown as a link (CH-02). Still needed: the final price, and confirmation that the Amazon listing isn't enrolled in KDP Select, which requires the e-book to be sold only on Amazon |
@@ -698,6 +700,9 @@ Confirm each with Laurie before publication.
 
 | Version | Date | Notes |
 |---|---|---|
+| 0.14 | 2026-12-20 | Owner approved postponing eight must-have items until after launch (implementation plan §5) |
+| 0.13 | 2026-12-20 | Owner decisions: *Cara Nose It All* pre-order price $15.95 (Q13, Q21); tools and free-plan goal (Q1); our own analytics counting visits, with no cookie popup (§11) |
+| 0.12 | 2026-12-20 | Linked the proposed implementation plan and analytics design (§11, §14, RPT-04) |
 | 0.11 | 2026-12-20 | E-book answers: on sale with the print book, $1.99 placeholder price, both files in one purchase, included free with the print book, also on Amazon (NEW-06 to NEW-08, Q24) |
 | 0.10 | 2026-12-20 | E-book edition of *Cara Nose It All* in EPUB and PDF, moved into scope (§4, NEW-06 to NEW-08, §8, Q13, Q24, CMP-01) |
 | 0.9 | 2026-12-20 | Owner answers: $17.95 is the list price of *Cara Nose It All*, with a lower pre-order price paid when ordering (NEW-03, Q13, Q21); orders ship within 1 week, with a shipping fee (Q9, Q22) |

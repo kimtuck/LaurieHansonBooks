@@ -1,0 +1,215 @@
+# Implementation Plan
+
+| | |
+|---|---|
+| **Status** | Tools (§3) and postponed items (§5) approved by the owner 2026-12-20 |
+| **Date** | 2026-12-20 |
+| **Related** | [PRD](PRD.md), [analytics](ANALYTICS.md), [Amazon topics](AMAZON.md) |
+
+The PRD says **what** to build. This plan says in what order, with which tools, and how we know each stage is done. IDs such as CHK-11 refer to the PRD.
+
+## 1. What drives the order
+
+- ***Cara Nose It All* is expected in March 2027.** Pre-orders are only worth something before then, so working checkout comes before the fuller back office and marketing tools.
+- **The sales funnel must be measured from the first day.** Analytics is built into each stage, not added at the end.
+- **No paid order may be lost.** The server, not the buyer's browser, records payment.
+- **Launch with the least that lets Laurie sell and ship.** Everything else follows.
+
+## 2. Where we are
+
+- **Done:** PRD, front page design, and the front page built in `site/`.
+- **Not built:** every other page, cart, checkout, database, back office, email and analytics. Links from the front page lead nowhere yet.
+- **Live site:** still the old one, and unchanged.
+
+## 3. Tools
+
+Approved by the owner 2026-12-20, with the goal of **running on free plans wherever possible**.
+
+| Need | Choice | Free plan | What to watch |
+|---|---|---|---|
+| Website and back office | **Nuxt**, one app in `site/` | Open source | |
+| Hosting | **Netlify** | 300 credits a month | **The site goes offline until the next month if credits run out.** See below |
+| Database, staff login, e-book files | **Supabase** | 2 projects, 500 MB of data and 1 GB of files each | Pauses after a week without use; don't count on backups |
+| Payments | **PayPal** | No monthly fee expected; a fee on each sale | See "Payment options" |
+| Order emails | **Resend** | 3,000 a month, 100 a day | Extra emails are refused, not delayed |
+| Newsletter | **MailerLite** | 250 subscribers, 2,500 emails a month | Sending stops above 250 subscribers; then about $12 a month |
+| Error alerts | **Sentry** | 1 user | Only one person can sign in |
+| Analytics | **Our own event log** | Uses the Supabase database | See [ANALYTICS.md](ANALYTICS.md) |
+
+Limits were looked up on 2026-12-20, partly from third-party sites. Confirm each one when signing up.
+
+**Living within the free plans**
+
+- **Netlify:** each release to the live site costs 15 credits and each GB of traffic costs 20, with small charges for requests and server time. Six releases and 2,000 visits would use very roughly half the allowance. So we test on preview addresses, group changes into fewer releases, keep images small, and check usage weekly. Move to the next plan ($9 a month) for busy periods such as the *Cara* launch and the holidays, when being offline would cost sales. If the existing account is on an older plan, its limits may differ.
+- **Supabase pausing:** the daily analytics check (ANALYTICS.md §8) uses the database, which should keep it awake. An alert warns us if it ever pauses.
+- **Supabase backups:** we make our own encrypted copy every night and store it privately, never in this public repository. A restore is tested before launch (NFR-21).
+- **Two projects** is exactly enough for one test and one live database.
+
+The first paid upgrade to consider is Supabase ($25 a month) once orders are regular, for automatic backups and no pausing.
+
+**Payment options**
+
+One PayPal account can offer **PayPal, Venmo, credit and debit cards, Apple Pay and Google Pay**. The last two need PayPal's "Expanded Checkout", which requires an application, so apply during stage 1. If it isn't approved in time, launch with PayPal, Venmo and PayPal's standard card option.
+
+Approximate fees, which matter at these prices:
+
+| Sale | PayPal or Venmo (3.49% + $0.49) | Card, Apple Pay or Google Pay (2.89% + $0.29) |
+|---|---|---|
+| One $5 book + $4 shipping | $0.80 | $0.55 |
+| *Cara* pre-order, $15.95 + $4 shipping | $1.19 | $0.87 |
+| E-book at $1.99 | $0.56 (28% of the sale) | $0.35 (17%) |
+
+A second provider such as Stripe isn't needed at launch. It would add another account and more to reconcile for options PayPal already covers.
+
+**One change to what exists:** the front page is currently built as fixed files. Prices must change everywhere as soon as Laurie edits them (BO-31), so pages will instead be produced by the server and cached, then refreshed when a book changes. Search engines still get complete pages.
+
+**Ground rules**
+
+- Prices, shipping and totals are calculated on the server (CHK-11).
+- Test and live setups are separate, each with its own database and PayPal account (NFR-24).
+- Tests run on every change. A failure blocks release.
+
+## 4. Stages
+
+### Stage 0: Protect what exists
+*Handled by the owner, by hand (decided 2026-12-20). Doesn't hold up the other stages.*
+
+- SEC-01, SEC-02 and SEC-09 from the PRD
+- Back up the existing orders (MIG-01)
+- Netlify serves the live site. Automatic deployment to Azure is switched off in the GitHub workflow, effective once that change reaches `master` (Q18)
+- List who holds each account (Q17)
+
+**Done when:** credentials are replaced, access to customer data is verified from outside, and a backup has been opened and checked.
+
+### Stage 1: Foundation
+
+- Test and live environments, secrets, automated tests, preview addresses and nightly backups
+- Apply for PayPal Expanded Checkout
+- Database tables: books, editions, prices, shipping rule, orders, order items, shipments, events
+- Book details move from `books.ts` into the database
+- **Analytics:** event log, `/api/events`, visit ID and source, with page views recorded on the front page
+
+**Done when:** the front page runs from the database on a preview address, and a visit to it appears in the event log.
+
+### Stage 2: Book pages and content
+
+- Three book pages, the books list with comparison and "who is this for?" (BK-01 to BK-05, CHO-01 to CHO-03)
+- Picture gallery first. The page-turning viewer (BK-07) follows after launch, since the gallery is also its fallback
+- *Cara* page: list price, pre-order price, expected date, e-book note and email signup (NEW-02, NEW-03, NEW-06, WEB-05)
+- About, signed copies, libraries and schools, contact, policies, and a real 404 page
+- Search basics: titles, descriptions, structured data, sitemap, and redirects from old addresses (SEO-01 to SEO-10)
+- **Analytics:** book views, Amazon and library clicks, signups
+
+**Done when:** every link works, pages pass the accessibility and speed targets on a phone, and Laurie has approved the wording.
+
+### Stage 3: Cart, checkout and pre-orders
+
+- Cart with a dedication for each copy (CHK-01, CHK-03)
+- Checkout with shipping, tax, PayPal, Venmo and cards (CHK-02, CHK-05, CHK-06, CHK-13, CHK-14, CHK-16), plus Apple Pay and Google Pay if PayPal approves them (CHK-07)
+- The server records payment from PayPal's notification, even if the buyer closes the page (CHK-12)
+- Pre-orders: paid when ordered, the expected date shown before payment, and kept apart from orders to ship now
+- Order confirmation email, owner alert and order status page (EM-01, EM-04, POST-01, POST-02)
+- **Analytics:** add to cart, begin checkout, start payment, payment failures, and visit ID and source saved with each order
+
+**Done when:** automated tests cover prices, shipping, tax and a full purchase; closing the browser straight after paying still produces an order; and each funnel step is recorded exactly once.
+
+### Stage 4: The back office needed for launch
+
+- Staff sign-in with MFA (BO-01)
+- Orders: list, detail, signing sheet, packing slip, mark as shipped, shipping email (BO-10 to BO-13, BO-15, BO-17, EM-02)
+- Refunds made in PayPal are reflected on the order, and the customer is emailed (EM-03)
+- Edit prices, the pre-order price, shipping charges and stock (BO-31, BO-33, BO-34)
+- **Analytics:** sales funnel report, dashboard summary, and exclusion of staff and test activity (RPT-04, RPT-08, RPT-09, BO-04, BO-45)
+
+**Done when:** Laurie handles a practice order from email alert to shipped without help, and the funnel report matches a scripted set of test visits and orders.
+
+### Stage 5: Launch
+
+- Real low-value purchases and refunds with each payment method (LCH-01)
+- Old orders imported and checked against PayPal (MIG-02 to MIG-04)
+- Search Console, error alerts and the daily analytics check switched on
+- Netlify switched to `site/`, with the old version kept ready to restore (LCH-04)
+- Remaining LCH items, with final approval from Laurie
+
+**Done when:** a real order has gone from payment to shipping on the new site, and it appears in the funnel report.
+
+### Stage 6: *Cara Nose It All* release
+*Tied to the release date, expected March 2027.*
+
+- Secure e-book downloads in EPUB and PDF (NEW-07, NEW-08)
+- E-book sold on its own, and included with print copies. Pre-order buyers receive their links
+- Final cover and text; book switched from pre-order to available
+- Pre-orders signed and shipped; launch email sent to the signup list (NEW-04)
+- Amazon link added, once the listing exists
+
+**Done when:** every pre-order has shipped with its e-book link sent, and both editions can be bought.
+
+### Stage 7: Grow
+
+Chosen in order of what the funnel shows. Candidates:
+
+- Reports for sources, books and abandoned checkouts
+- The postponed items in §5
+- Newsletter automations: review request, cross-sell, abandoned checkout (MKT-02 to MKT-06)
+- Promotions (BO-32)
+- News and articles for search (PG-07, SEO-17)
+
+## 5. "Must have" items postponed until after launch
+
+Approved by the owner 2026-12-20. The PRD marks these as must-haves. Postponing them lets pre-orders open sooner. Each has a workable substitute until it's built.
+
+| Item | What it is | Until then |
+|---|---|---|
+| **Page-turning viewer** (CHO-04, BK-07 to BK-10) | Book pages that turn like a real open book | A simple picture gallery of the same pages |
+| **Manual order entry** (BO-14) | Adding sales from fairs, cash or checks to the system | Keep a list; enter them later |
+| **Book editor** (BO-30, NEW-01) | Adding a book or changing its text and pictures without a developer | A developer makes the change. Laurie can still edit prices, shipping and stock herself |
+| **Customer records** (BO-40) | A page for each customer with their order history | Search the orders by name or email |
+| **Detailed sales reports** (RPT-01) | Sales by period, book and channel | The dashboard shows orders and revenue |
+| **Spreadsheet export** (RPT-02) | Downloading orders for bookkeeping | A developer exports them on request |
+| **Sales tax report** (RPT-03) | Tax collected by period and state | Tax is still charged and saved with every order; a developer runs the totals when a return is due |
+| **Late-order alert** (part of BO-19) | A warning when an order hasn't shipped in time | The order list shows the oldest first. New-order alerts are included at launch |
+
+The **Morris Animal Foundation** page and mention (WEB-03, PG-03) also wait, because the wording isn't approved yet (Q14).
+
+Every other must-have is due by launch, or by the *Cara* release for e-book items.
+
+## 6. What depends on what
+
+```
+Stage 0  (independent, start now)
+Stage 1 → Stage 2 → Stage 3 → Stage 4 → Stage 5 → Stage 7
+                                            ↓
+                                  Stage 6 (also needs the finished book)
+```
+
+**If time runs short before March:** open pre-orders first, and leave e-book downloads until the release, since nobody can download before then. Don't cut server-recorded payments, analytics collection or the shipping basics.
+
+## 7. Decisions and content needed
+
+| Needed by | What | From | If undecided |
+|---|---|---|---|
+| Stage 1 | Netlify, Supabase and PayPal sandbox set up, with keys entered by the owner | Owner | Blocks the parts of stage 1 that need them |
+| Stage 2 | *Good Girl, Karma* cover, interior pages, About text and photos | Laurie | Stand-in cover stays; interior pages limited to what we have |
+| Stage 2 | Newsletter service (Q4) | Laurie | MailerLite |
+| Stage 2 | Library catalog links (Q2) and Amazon links | Laurie | Hidden until supplied (CH-05) |
+| Stage 3 | Shipping fee | Owner | Today's $3 plus $1 per book |
+| Stage 3 | What happens if the March date slips (Q21) | Owner | New date emailed, refund offered |
+| Stage 3 | Sales tax, including on e-books (CMP-01) | Accountant | **Blocks launch** |
+| Stage 4 | Copies on hand of each book | Laurie | Stock tracking off until counted |
+| Stage 5 | Privacy, returns and shipping policies approved | Laurie | Blocks launch |
+| Stage 6 | Final e-book files, cover and price (Q24) | Laurie | $1.99 placeholder price |
+
+## 8. Main risks
+
+| Risk | How the plan handles it |
+|---|---|
+| Pre-orders open too late to matter | Checkout comes before other features; the rest is deferred to stage 7 |
+| The release date slips after people have paid | Expected date shown before payment; refund offered |
+| A paid order goes missing | Server records payment; monthly comparison with PayPal |
+| Few visitors, so the funnel says little | Show counts, avoid early conclusions, and promote alongside the build |
+| A free plan runs out and the site goes offline | Weekly usage check, few releases, and a paid month for busy periods |
+| Too much to maintain | One app and few services; features added only when the funnel supports them |
+
+## 9. Next step
+
+Stage 1. The owner handles stage 0 separately.

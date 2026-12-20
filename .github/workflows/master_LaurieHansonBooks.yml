@@ -3,10 +3,8 @@
 
 name: Build and deploy Node.js app to Azure Web App - LaurieHansonBooks
 
+# Automatic deployment is off: Netlify serves the live site. This can still be started by hand.
 on:
-  push:
-    branches:
-      - master
   workflow_dispatch:
 
 jobs:

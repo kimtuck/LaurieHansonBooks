@@ -53,7 +53,7 @@ export const books: Book[] = [
     blurb:
       "Laurie's first book for tweens and teens. Pre-order now and Laurie will sign your copy, with your message inside, when it's released.",
     status: 'preorder',
-    // price: the pre-order price goes here once it is set (below the list price)
+    price: 15.95,
     listPrice: 17.95,
     expected: 'March 2027',
     color: 'var(--navy)',
