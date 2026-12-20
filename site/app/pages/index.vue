@@ -1,42 +1,38 @@
 <script setup lang="ts">
 import { ageRange, books, formatPrice } from '~/data/books'
+import { testimonials } from '~/data/testimonials'
+
+const bookTitle = (slug?: string) => books.find((book) => book.slug === slug)?.title
 
 const title = 'Laurie Hanson Books | Signed golden retriever stories for children and teens'
 const description =
-  "Golden retriever stories by Laurie Hanson for ages 2 to 18. Every copy is signed by Laurie and dedicated with your own message."
+  "Golden retriever stories by Laurie Hanson for ages 2 to 18. Laurie signs every copy, with your own message inside if you'd like."
 useSeoMeta({ title, description, ogTitle: title, ogDescription: description, ogType: 'website' })
 
 const steps = [
   { title: 'Write your message', text: "Add a dedication to each copy at checkout, or leave it blank for Laurie's signature only." },
   { title: 'Laurie signs it', text: 'She writes your message by hand on the title page, in her own pen.' },
-  { title: "It's on its way", text: 'Shipped from Minnesota with tracking. Gift orders ship without prices.' },
-]
-const quotes = [
-  { by: 'Stephanie', text: "What a wonderful book! We gave to a lovely, and lively, little girl on Christmas Eve. She sat still on her grandma's lap and insisted that Grandma read it over and over." },
-  { by: 'Mark', text: "I've purchased two of these books and given them to young children as gifts. They were in love with the book. Wonderfully written and illustrated." },
-  { by: 'Susan', text: 'I gave this book to the children of 3 of my friends and they all said it was the “best gift ever!” Parents loved it too!' },
+  { title: "It's on its way", text: 'We ship from Minnesota within 1 week of receiving your order. Pre-orders ship when the book is released.' },
 ]
 </script>
 
 <template>
   <div>
-    <div class="wrap">
-      <div class="top">
-        <div>
-          <p class="hand">Golden retriever stories, signed by the author</p>
-          <h1>A book for every age, from toddler to teen.</h1>
-          <p class="lead">Find their age below. Every copy is signed by Laurie and dedicated with your message.</p>
-        </div>
-        <div class="note">
-          <small>Your message, in Laurie's hand</small>
-          <p>For Emma, may you always have a friend like Treasure! <span>— Laurie</span></p>
-          <a href="#signed">How dedications work →</a>
-        </div>
+    <div class="wrap hero">
+      <div class="intro">
+        <p class="hand">Golden retriever stories, signed by the author</p>
+        <h1>A book for every age, from toddler to teen.</h1>
+        <p class="lead">Find their age below. Laurie signs every copy, with your own message inside if you'd like.</p>
       </div>
-      <BookShelf :books="books" />
+      <BookShelf class="shelfarea" :books="books" />
       <div class="ctas">
         <a class="btn" href="#books">Shop signed copies</a>
         <a class="btn ghost" href="#cara-nose-it-all">Pre-order Cara Nose It All</a>
+      </div>
+      <div class="note">
+        <small>Your message, in Laurie's hand</small>
+        <p>For Emma, may you always have a friend like Treasure! <span>— Laurie</span></p>
+        <a href="#signed">How dedications work →</a>
       </div>
     </div>
 
@@ -52,26 +48,27 @@ const quotes = [
     <section id="books" class="wrap">
       <div class="center">
         <h2>Find their book</h2>
-        <p class="sub">True stories inspired by Laurie's own golden retrievers, written for each stage of growing up.</p>
+        <p class="sub">Stories inspired by Laurie's own golden retrievers. Buying for a 5-year-old? Choose <i>Good Girl, Karma</i> to read together, or <i>Treasure's Gift</i> if they're starting to read alone.</p>
       </div>
       <article v-for="book in books" :id="book.slug" :key="book.slug" class="row">
         <div class="ages"><span class="sr">Ages </span>{{ ageRange(book) }}<small>{{ book.stage }}</small></div>
         <BookCover class="pic" :book="book" />
         <div>
           <p v-if="book.award" class="award">🏆 {{ book.award }}</p>
-          <p v-else-if="book.status === 'preorder'" class="award soon">Coming soon · Pre-order now</p>
+          <p v-else-if="book.status === 'preorder'" class="award soon">Coming soon<template v-if="book.expected"> · Expected {{ book.expected }}</template></p>
           <h3>{{ book.title }}</h3>
           <p>{{ book.blurb }}</p>
+          <p v-if="book.illustrator" class="credit">Illustrated by {{ book.illustrator }}</p>
         </div>
         <div class="buy">
-          <template v-if="book.price">
-            <div class="price">{{ formatPrice(book.price) }}</div>
-            <small v-if="book.listPrice">List price {{ formatPrice(book.listPrice) }}</small>
-          </template>
-          <div v-else class="tba">Price to be announced</div>
+          <small>{{ book.status === 'preorder' ? 'Signed copy, pre-order price' : 'Signed copy' }}</small>
+          <div v-if="book.price" class="price">{{ formatPrice(book.price) }}</div>
+          <div v-else class="tba">To be announced</div>
+          <small>plus shipping<template v-if="book.listPrice"> · List price {{ formatPrice(book.listPrice) }}</template></small>
           <NuxtLink class="btn" :to="`/books/${book.slug}`" :prefetch="false" :aria-label="`${book.status === 'preorder' ? 'Pre-order' : 'Get a signed copy'}: ${book.title}`">
             {{ book.status === 'preorder' ? 'Pre-order' : 'Get a signed copy' }}
           </NuxtLink>
+          <NuxtLink v-if="book.status === 'preorder'" class="notify" :to="`/books/${book.slug}#notify`" :prefetch="false">Or email me when it's out</NuxtLink>
         </div>
       </article>
     </section>
@@ -80,7 +77,7 @@ const quotes = [
       <div class="wrap">
         <div class="center">
           <h2>How your signed copy is made</h2>
-          <p class="sub">Just a few days from your note to their bookshelf.</p>
+          <p class="sub">Signed by hand, with your own message if you'd like.</p>
         </div>
         <ol class="three steps">
           <li v-for="step in steps" :key="step.title" class="card"><h3>{{ step.title }}</h3><p>{{ step.text }}</p></li>
@@ -90,11 +87,11 @@ const quotes = [
 
     <section class="wrap">
       <div class="center">
-        <h2>“Read it again, Grandma!”</h2>
-        <p class="sub">What families say after the wrapping paper comes off.</p>
+        <h2>What families say</h2>
+        <p class="sub">Kind words from people who gave Laurie's books as gifts.</p>
       </div>
       <div class="three">
-        <blockquote v-for="quote in quotes" :key="quote.by" class="card"><p>{{ quote.text }}</p><cite>{{ quote.by }}</cite></blockquote>
+        <blockquote v-for="quote in testimonials" :key="quote.by" class="card"><p>{{ quote.text }}</p><cite>{{ quote.by }}</cite><small v-if="bookTitle(quote.book)">on <i>{{ bookTitle(quote.book) }}</i></small></blockquote>
       </div>
     </section>
 
@@ -113,15 +110,17 @@ const quotes = [
 <style scoped>
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hand { font: 500 29px/1.3 var(--hand); color: var(--amber); margin: 0; }
-.top { display: grid; grid-template-columns: 1.5fr 1fr; gap: 40px; align-items: end; padding: 6px 0 10px; }
+.hero { display: grid; grid-template: 'intro note' auto 'shelf shelf' auto 'ctas ctas' auto / minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 40px; align-items: end; padding-top: 6px; }
+.intro { grid-area: intro; }
+.shelfarea { grid-area: shelf; padding-top: 10px; }
 h1 { font-size: 48px; margin-bottom: 0.3em; }
 .lead { font-size: 19px; color: var(--soft); margin: 0; max-width: 32em; }
-.note { justify-self: end; max-width: 330px; padding: 18px 22px; background: #fffdf7; border-radius: 4px; box-shadow: 0 12px 26px rgba(59, 47, 42, 0.16); transform: rotate(2.5deg); }
+.note { grid-area: note; justify-self: end; max-width: 330px; padding: 18px 22px; background: #fffdf7; border-radius: 4px; box-shadow: 0 12px 26px rgba(59, 47, 42, 0.16); transform: rotate(2.5deg); }
 .note small { font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--soft); }
 .note p { font: 500 27px/1.15 var(--hand); color: #2c4f86; margin: 6px 0 0; }
 .note p span { white-space: nowrap; }
 .note a { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: 700; color: var(--amber); }
-.ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 18px 0 34px; }
+.ctas { grid-area: ctas; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 18px 0 34px; }
 
 .strip ul { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px 20px; list-style: none; padding-block: 16px; font-size: 16px; font-weight: 600; }
 
@@ -133,10 +132,12 @@ h1 { font-size: 48px; margin-bottom: 0.3em; }
 .row .award { font-size: 14px; font-weight: 800; color: var(--amber); }
 .row .award.soon { color: var(--navy); }
 .buy { text-align: right; }
-.buy small { font-size: 14px; color: var(--soft); }
+.buy small { display: block; font-size: 14px; line-height: 1.4; color: var(--soft); }
+.notify { display: block; margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--amber); }
+.row .credit { margin-top: 4px; font-size: 14px; color: var(--soft); }
 .buy .btn { margin-top: 8px; padding-inline: 22px; }
 .price { font-size: 24px; font-weight: 800; line-height: 1.3; }
-.tba { font-size: 16px; font-weight: 700; }
+.tba { line-height: 1.35; font-size: 16px; font-weight: 700; }
 
 .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; list-style: none; margin: 0; padding: 0; }
 .card { margin: 0; padding: 28px; background: #fff; border-radius: 18px; font-size: 17px; }
@@ -151,8 +152,10 @@ cite { display: block; margin-top: 12px; font: 500 25px var(--hand); color: var(
 .meet img { width: 100%; height: auto; border-radius: 200px 200px 18px 18px; }
 
 @media (max-width: 900px) {
-  .top, .three, .meet { grid-template-columns: 1fr; }
-  .note { display: none; }
+  .three, .meet { grid-template-columns: 1fr; }
+  .hero { display: block; }
+  .ctas { margin-bottom: 24px; }
+  .note { max-width: 420px; margin: 0 auto 34px; transform: none; }
   h1 { font-size: 34px; }
   .row { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 18px; }
   .row .pic { width: 150px; }

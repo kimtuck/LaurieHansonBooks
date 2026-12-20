@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.6, for review and iteration |
+| **Status** | Draft v0.9, for review and iteration |
 | **Date** | 2026-12-20 |
 | **Project** | Reskin and re-engineer lauriehansonbooks.com |
 | **Decisions needed** | See [§16 Open Questions](#16-open-questions). The first five affect scope the most. |
@@ -191,7 +191,7 @@ The content behind this is already strong:
 | **Best for** | Pre-readers and beginning readers | First and second graders; younger children read aloud |
 | **Format** | Softcover, 15 illustrated pages, short phrase and picture on each spread | Hardcover, 36 pages in seven chapters |
 | **Story** | Short scenes of the good things Karma does | Treasure helps Annie make friends after a move, before her birthday |
-| **Extra** | AKC Family Book Award **[Confirm year and exact award name]**; supports the Morris Animal Foundation **[Confirm wording]** | 2017 Purple Dragonfly Award winner, Animal/Pet category |
+| **Extra** | AKC Family Book Award **[Confirm year]**; supports the Morris Animal Foundation **[Confirm wording]** | 2017 Purple Dragonfly Award winner, Animal/Pet category |
 
 ### 5.4 Book detail pages
 
@@ -279,7 +279,7 @@ The content behind this is already strong:
 |---|---|---|
 | NEW-01 | Adding a book is a back-office task needing no code, including its pages, sitemap entry, comparison and structured data | M |
 | NEW-02 | A "Coming soon" page with a notify-me signup, tagged to that book, at a stable URL that later becomes the live page | M |
-| NEW-03 | Pre-orders, starting with *Cara Nose It All*: payment now, shipped at release, shown separately in fulfilment. The landing page cover image shows the title, "Coming soon" and "Pre-order" | M |
+| NEW-03 | Pre-orders, starting with *Cara Nose It All*: payment when ordering, at a pre-order price set separately from (and below) the list price; shipped at release; shown separately in fulfilment. The landing page cover image shows the title, "Coming soon" and "Pre-order" | M |
 | NEW-04 | A launch campaign to the notify-me list, then all subscribers, then past customers (MKT-06) | S |
 | NEW-05 | Support series or book groupings (e.g., "Golden Retriever Stories") | C |
 
@@ -493,9 +493,9 @@ Data retention: keep financial records for the period the accountant advises; pr
 | CMP-01 | **Sales tax** | Confirm with an accountant whether tax is owed on sales and where, then calculate it at checkout. Minnesota nexus is the starting point. |
 | CMP-02 | **Email (CAN-SPAM)** | Working unsubscribe, accurate sender and a physical postal address in marketing email. **Suggest a P.O. box or similar rather than a home address.** |
 | CMP-03 | **Children's privacy** | The site is aimed at adult buyers and doesn't knowingly collect data from children under 13. Dedications often name children, so handle them carefully (MKT-11, §8). |
-| CMP-04 | **Discount wording** | A list price with a steep discount is standard for self-published books and stays. Show a true list price (e.g., one printed on the book or used by retailers), labeled "List price". Avoid "Normally $13.95": it implies the book usually sold at that price here, while $5 has run since late 2024. Same layout, safer word. |
+| CMP-04 | **Discount wording** | A list price with a steep discount is standard for self-published books and stays. Show a true list price (e.g., one printed on the book or used by retailers), labeled "List price". The owner confirmed $13.95 and $16.95 are accurate (2026-12-20). Avoid "Normally $13.95": it implies the book usually sold at that price here, while $5 has run since late 2024. Same layout, safer word. |
 | CMP-05 | **Charitable claims** | State exactly how purchases benefit the Morris Animal Foundation, with its approval. Check whether state rules apply to the wording. |
-| CMP-06 | **Testimonials** | Must be genuine, with permission to publish. Confirm the current three and which book each describes. |
+| CMP-06 | **Testimonials** | Must be genuine, with permission to publish. Permission for the current three confirmed by the owner 2026-12-20. Which book each describes will be set later, in `site/app/data/testimonials.ts`. |
 | CMP-07 | **Privacy policy and cookies** | Publish a policy describing data use and service providers. Prefer cookieless analytics. Confirm state privacy-law applicability. |
 | CMP-08 | **Returns** | Publish a clear policy for personalized books. |
 | CMP-09 | **Artwork rights** | Confirm rights to use illustrations, photos and third-party logos on the web and in marketing. |
@@ -528,7 +528,7 @@ Data retention: keep financial records for the period the accountant advises; pr
 | **Tone of voice** | First-person, warm, gently funny and honest. Written for adults choosing a gift; not babyish |
 | **Avoid** | Autoplay, pop-ups on arrival, stock template imagery, countdown timers or false urgency, and sale-style clutter |
 
-**Front page design (chosen 2026-12-20):** the storybook shelf, in [docs/mockups/8-storybook-shelf.html](mockups/8-storybook-shelf.html). It is built in `site/`.
+**Front page design (chosen 2026-12-20):** the storybook shelf, in [docs/mockups/8-storybook-shelf.html](mockups/8-storybook-shelf.html). It is built in `site/`. Where the two differ, `site/` is current: several unconfirmed claims in the mockup were removed in review.
 
 **Deliverables before build:** style tile or moodboard; mobile and desktop mockups of Home, Book, Cart/Checkout and the back-office order page; a clickable prototype; and a quick test with two or three people in the target audience.
 
@@ -595,7 +595,7 @@ If Option C is chosen:
 | **2. Storefront and core commerce** | All **M** items in §5 and §6; server-side checkout; EM-01 to EM-05; migration | New site live, with old URLs redirected |
 | **3. Back office** | All **M** items in §7. A minimal version of order list, signing sheet, shipped status, alerts, and price and shipping settings must ship **with Phase 2**, since the old report goes away and those values would otherwise stay in code. Analytics collection starts in Phase 2; the admin reports (RPT-04, RPT-08, RPT-09) arrive here | Laurie runs fulfilment without developer help, and sees funnel and visitor numbers |
 | **4. Marketing engine** | Email service integration, automations, promotions, testimonials, news; remaining **S** items | First campaign sent; flows active |
-| **5. Book 3 launch** | Coming-soon page as early as possible; pre-orders; launch campaign | Depends on the publication date (Q13) |
+| **5. Book 3 launch** | Coming-soon page as early as possible; pre-orders; launch campaign | Book available, expected March 2027 (Q13) |
 
 The Book 3 coming-soon page and email signup should go up as early as possible (even on the current site, if launch is far away), because every month of list-building helps the launch.
 
@@ -632,17 +632,20 @@ The recommended default applies if nothing else is decided. Answers should be re
 | **Q6** | Amazon: Is the Good Girl, Karma listing live? Should the signed copy be positioned as "the better option"? Affiliate program? | Laurie | Link all; no affiliate tag at launch | |
 | **Q7** | Who packs and ships, and how? Is USPS Media Mail used? Where's the stock kept? Does anyone other than Laurie need access? | Laurie | Manual to start; labels later | |
 | **Q8** | Are customer accounts wanted? | Owner | No; guest checkout and order links | |
-| **Q9** | What ship-time promise can be made? Does it change during holidays or travel? Is a "vacation mode" needed? | Laurie | "Ships within 3–5 business days" **[Confirm]** | |
+| **Q9** | What ship-time promise can be made? Does it change during holidays or travel? Is a "vacation mode" needed? | Laurie | "Ships within 3–5 business days" | Answered 2026-12-20: orders ship within 1 week of being received. Holidays, travel and vacation mode still open |
 | **Q10** | **Is Laurie registered to collect sales tax? Is she operating as a business entity?** | Laurie / accountant | Accountant review before launch | |
 | **Q11** | Ship outside the U.S.? | Laurie | U.S. only; Canada later if requested | |
 | **Q12** | How long should dedications be retained? | Owner | 24 months | |
-| **Q13** | **What's known about Book 3?** Title, audience, format, publication date, and may it be publicized now? | Laurie | Coming-soon page once a title can be shared | Partial, 2026-12-20: *Cara Nose It All*, for ages 8–18 (previously 12–18); coming soon, with pre-orders. Price, format and release date still open |
+| **Q13** | **What's known about Book 3?** Title, audience, format, publication date, and may it be publicized now? | Laurie | Coming-soon page once a title can be shared | Partial, 2026-12-20: *Cara Nose It All*, for ages 8–18 (previously 12–18); coming soon, with pre-orders; list price $17.95, with a lower pre-order price to be set; expected March 2027. Format and final cover still open |
 | Q14 | Exact Morris Animal Foundation arrangement: What share of proceeds, which books, and which sales channels? Is the logo approved? | Laurie | Don't publish until confirmed | |
 | Q15 | Is the audience for school visits or speaking worth a dedicated offer? | Laurie | Inquiry form only | |
-| Q16 | Other awards, press or reviews? (e.g., contest entries) Which testimonials apply to which book? | Laurie | Use only confirmed items | |
+| Q16 | Other awards, press or reviews? (e.g., contest entries) Which testimonials apply to which book? | Laurie | Use only confirmed items | Partial, 2026-12-20: testimonials may be used; matching them to books comes later |
 | Q17 | Who owns the domain, DNS, PayPal, Firebase, Netlify, Azure and GitHub accounts? Can Laurie get access to all of them? | Owner | Document all; shared password manager | |
 | Q18 | Is Azure still used? | Owner | Retire it if not | |
 | Q19 | Is there an existing brand or logo that must be kept? | Laurie | Create a simple wordmark | |
+| **Q21** | **When are buyers charged for a *Cara Nose It All* pre-order?** When they order, or when it ships (expected March 2027)? What happens if the date slips? | Owner / Laurie | Charge when ordering (NEW-03), show the expected date before payment, and offer a refund if it slips | Partial, 2026-12-20: buyers pay when they order, at a pre-order price below the $17.95 list price. Still needed: the pre-order price, and what happens if March 2027 slips |
+| **Q22** | **What can the front page promise about shipping?** Tracking, price-free gift orders and delivery time were in the mockup and are left off the page until confirmed (see Q7, Q9, CHK-08) | Laurie | Promise only that books are mailed from Minnesota | Partial, 2026-12-20: a shipping fee is charged, and orders ship within 1 week. Tracking and price-free gift orders not promised unless confirmed |
+| **Q23** | **Can we have the real front cover of *Good Girl, Karma*?** The site uses an inside illustration with our own lettering, which may not match the book buyers receive | Laurie | Needed for launch | 2026-12-20: the actual cover is not available yet |
 | **Q20** | **How much of each book should visitors be able to page through?** The whole book, or a sample? The current site shows 4 of *Good Girl, Karma*'s 15 pages. Can *Treasure's Gift* interior pages be supplied as images? | Laurie | A sample of about a third, ending at a "get the signed copy" prompt; set per book | |
 
 ---
@@ -657,7 +660,7 @@ The recommended default applies if nothing else is decided. Answers should be re
 - [ ] Photos of the real Treasure and Karma; photos of signed title pages and dedication examples
 - [ ] Approved Morris Animal Foundation wording and logo permission
 - [ ] Purple Dragonfly Award: confirmation of award details and logo use
-- [ ] Testimonials, confirmed for permission and matched to the book
+- [ ] Testimonials matched to the book (permission confirmed 2026-12-20)
 - [ ] Shipping, returns and privacy policy text
 - [ ] Business mailing address for marketing email; a public contact email at the domain
 - [ ] Book 3 details and artwork, when they can be shared
@@ -674,11 +677,11 @@ Confirm each with Laurie before publication.
 | Length | 36 pages, 7 chapters *(site copy)* | 15 illustrated pages *(site copy)* |
 | Reader | First or second grade; younger with an adult *(site copy)* | Pre-readers and young readers *(site copy)* |
 | ISBN | 1592986234 *(from the Amazon URL in the code)* | 9798985474619 *(retailer listing)* |
-| Illustrator | **Unknown** | Jessica Anlauf *(retailer listing)* |
+| Illustrator | Darcy Bell-Myers *(printed on the cover)* | Jessica Anlauf *(retailer listing)* |
 | Publisher | **Unknown** | **To confirm**; a web search suggested "Write Place" |
 | Publication date | **Unknown** | 2022 copyright *(retailer listing)* |
 | Current price | $5.00, "normally" $16.95 *(code)* | $5.00, "normally" $13.95 *(code)* |
-| Award | 2017 Purple Dragonfly Award, Best Children's Book, Animal/Pet category *(site copy)* | AKC Family Book Award *(owner, 2026-11-10; year and exact name to confirm)* |
+| Award | 2017 Purple Dragonfly Award, Best Children's Book, Animal/Pet category *(site copy)* | AKC Family Book Award *(owner; name confirmed 2026-12-20, year to confirm)* |
 | Amazon | [Listing](https://www.amazon.com/Treasures-Gift-Laurie-Hanson/dp/1592986234) *(URL in code; not verified, the page refused automated access)* | **Needed** |
 | Library | Held in Minnesota's [MNLink catalog](https://search.mnlink.org/Record/1dab1fde-75c4-4876-98c1-ce4f65557da6), which shows holdings rather than a place to buy. **Purchase catalog needed** | **Needed** |
 | Cause | None on file | Proceeds shared with Morris Animal Foundation; real Karma took part in its Golden Retriever Lifetime Study *([retailer listing](https://pastforward.org/products/good-girl-karma-9798985474619))* |
@@ -689,6 +692,9 @@ Confirm each with Laurie before publication.
 
 | Version | Date | Notes |
 |---|---|---|
+| 0.9 | 2026-12-20 | Owner answers: $17.95 is the list price of *Cara Nose It All*, with a lower pre-order price paid when ordering (NEW-03, Q13, Q21); orders ship within 1 week, with a shipping fee (Q9, Q22) |
+| 0.8 | 2026-12-20 | Owner answers: *Cara Nose It All* is $17.95, expected March 2027 (Q13, Q21); testimonial permission (CMP-06); list prices (CMP-04); AKC award name |
+| 0.7 | 2026-12-20 | Front page design review: added Q21 to Q23 (pre-order terms, shipping promises, *Good Girl, Karma* cover); *Treasure's Gift* illustrator found on its cover (Appendix A) |
 | 0.6 | 2026-12-20 | Front page design chosen (§10); new site confirmed as a full replacement, started in Nuxt in `site/` (§12) |
 | 0.5 | 2026-12-20 | Book three is *Cara Nose It All*, coming soon with pre-orders (§5.1, NEW-03 raised from S to M, Q13) |
 | 0.4 | 2026-12-20 | Book three is for ages 8–18, changed from 12–18 (WEB-07, Q13) |

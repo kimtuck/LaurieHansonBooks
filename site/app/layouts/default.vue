@@ -3,7 +3,7 @@ const links = [
   { to: '/books', label: 'Books' },
   { to: '/signed-copies', label: 'Signed copies' },
   { to: '/about', label: 'About Laurie' },
-  { to: '/libraries-and-schools', label: 'Libraries & schools' },
+  { to: '/libraries-and-schools', label: 'Libraries', more: ' & schools' },
 ]
 const year = new Date().getFullYear()
 </script>
@@ -13,7 +13,7 @@ const year = new Date().getFullYear()
     <header class="wrap bar">
       <NuxtLink class="logo" to="/">Laurie Hanson <span>Books</span></NuxtLink>
       <nav aria-label="Main">
-        <NuxtLink v-for="link in links" :key="link.to" :to="link.to" :prefetch="false">{{ link.label }}</NuxtLink>
+        <NuxtLink v-for="link in links" :key="link.to" :to="link.to" :prefetch="false">{{ link.label }}<span v-if="link.more" class="more">{{ link.more }}</span></NuxtLink>
       </nav>
       <NuxtLink class="cart" to="/cart" :prefetch="false">Cart (0)</NuxtLink>
     </header>
@@ -46,7 +46,12 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
   .bar nav { order: 3; width: 100%; gap: 4px 20px; }
 }
 @media (max-width: 480px) {
-  .bar { font-size: 15px; }
-  .bar nav { gap: 2px 18px; }
+  .bar { font-size: 15px; gap: 4px 10px; padding-block: 12px; }
+  .bar nav { gap: 0 14px; justify-content: space-between; }
+  .bar nav a { padding: 10px 0; }
+  .logo { font-size: clamp(19px, 6vw, 24px); }
+  .logo span { font-size: 1.15em; }
+  .cart { padding: 5px 11px; }
+  .more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 </style>

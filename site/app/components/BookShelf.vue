@@ -22,16 +22,17 @@ const right: [number, string][] = [[132, '#c7b2d8'], [104, '#e6c98e'], [158, '#a
         <a class="book" :href="`#${book.slug}`">
           <BookCover :book="book" />
           <span v-if="book.award" class="badge">{{ book.award }}</span>
-          <span class="ages">Ages {{ ageRange(book) }}</span>
+          <span class="ages">Ages {{ ageRange(book) }}<small>{{ book.stage }}</small></span>
         </a>
         <span class="spines" aria-hidden="true">
           <i v-for="[height, color] in right" :key="color" :style="{ height: `${height}px`, background: color }" />
         </span>
       </li>
     </ul>
+    <!-- Repeats the links above for mouse and touch, so it is hidden from keyboards and screen readers -->
     <div class="guide" aria-hidden="true">
       <div v-for="book in books" :key="book.slug" class="section">
-        <div class="span" :style="{ background: book.color }">Ages {{ ageRange(book) }} · {{ book.stage }}</div>
+        <a class="span" :href="`#${book.slug}`" tabindex="-1" :style="{ background: book.color }">Ages {{ ageRange(book) }} · {{ book.stage }}</a>
         <span>{{ book.ages.from }}</span><span class="to">{{ book.ages.to }}</span>
       </div>
     </div>
@@ -50,24 +51,28 @@ const right: [number, string][] = [[132, '#c7b2d8'], [104, '#e6c98e'], [158, '#a
 .book { position: relative; flex: none; width: min(176px, 15vw); text-decoration: none; transition: transform 0.2s; }
 .book:hover { transform: translateY(-8px); }
 .badge {
-  position: absolute; right: 5px; bottom: 8px; width: 80px; height: 80px; display: grid; place-items: center; padding: 6px;
+  position: absolute; left: -26px; bottom: 8px; width: 78px; height: 78px; display: grid; place-items: center; padding: 6px;
   border: 3px solid #fff; border-radius: 50%; background: var(--amber); color: #fff; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-  font-size: 10px; font-weight: 800; line-height: 1.1; text-align: center; text-transform: uppercase; transform: rotate(10deg);
+  font-size: 10px; font-weight: 800; line-height: 1.1; text-align: center; text-transform: uppercase; transform: rotate(-8deg);
 }
 .ages { display: none; }
 
 .guide { display: flex; gap: 4px; margin-top: 28px; font-size: 13px; color: var(--soft); }
 .section { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; }
-.span { width: 100%; border-radius: 999px; color: #fff; font-weight: 800; line-height: 24px; text-align: center; margin-bottom: 2px; }
+.span { width: 100%; border-radius: 999px; color: #fff; font-weight: 800; line-height: 24px; text-align: center; text-decoration: none; margin-bottom: 2px; }
+.span:hover { text-decoration: underline; }
 /* neighbouring sections share an age, so only the last one shows its upper bound */
 .section:not(:last-child) .to { display: none; }
 
 @media (max-width: 900px) {
-  .shelf { gap: 10px; padding-top: 20px; }
+  /* the age labels hang below the shelf: 26px gap holds the board, 46px holds the label */
+  .shelf { gap: 10px; padding: 20px 0 0; }
+  .shelf::after { bottom: 54px; }
   .spines, .guide { display: none; }
-  .book { width: 100%; padding-bottom: 8px; }
-  .badge { width: 34%; height: auto; aspect-ratio: 1; min-width: 46px; bottom: 44px; right: 3px; padding: 2px; border-width: 2px; font-size: clamp(6px, 1.25vw, 10px); }
-  .ages { display: block; margin-top: 8px; font-size: 15px; font-weight: 800; text-align: center; }
+  .book { width: 100%; }
+  .badge { width: 34%; height: auto; aspect-ratio: 1; min-width: 46px; bottom: 78px; left: -6px; padding: 2px; border-width: 2px; font-size: clamp(6px, 1.25vw, 10px); }
+  .ages { display: block; height: 46px; margin-top: 26px; font-size: 15px; font-weight: 800; line-height: 1.3; text-align: center; }
+  .ages small { display: block; font-size: 12px; font-weight: 600; color: var(--soft); }
 }
 @media (max-width: 560px) {
   /* too small to read on the cover; the award appears in full in the book list */

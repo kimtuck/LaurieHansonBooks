@@ -3,9 +3,12 @@ import type { Book } from '~/data/books'
 
 /** Covers are SVG so their lettering scales with the cover at every size. */
 const props = defineProps<{ book: Book }>()
-const label = computed(() =>
-  props.book.status === 'preorder' ? `${props.book.title}. Coming soon, pre-order now` : `Cover of ${props.book.title}`,
-)
+const label = computed(() => {
+  if (props.book.status === 'preorder') return `${props.book.title}. Coming soon, pre-order now`
+  // We don't have this book's real front cover yet, so this is inside art with our own lettering
+  if (props.book.slug === 'good-girl-karma') return `${props.book.title}: an illustration from the book`
+  return `Cover of ${props.book.title}`
+})
 </script>
 
 <template>
