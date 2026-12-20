@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 5 · Author's Journal · Laurie Hanson Books</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;0,800;1,500&family=Lora:ital,wght@0,400;0,600;1,400&family=Work+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --green:#27463A; --green2:#1C3329; --gold:#C99A3E; --cream:#F7F2E7; --ink:#24221F; --soft:#6E685F; --rule:#D9D0BE; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--cream); color:var(--ink); font:18px/1.7 Lora, Georgia, serif; }
+  a { color:inherit; }
+  h1,h2,h3 { font-family:"Playfair Display", Georgia, serif; line-height:1.08; margin:0 0 .45em; }
+  .kicker { font:600 12px "Work Sans", sans-serif; letter-spacing:.2em; text-transform:uppercase; color:var(--gold); }
+  .wrap { max-width:1200px; margin:0 auto; padding:0 32px; }
+  .topbar { background:var(--green2); color:#cfdcd4; font:500 13px "Work Sans", sans-serif; text-align:center; padding:9px; letter-spacing:.06em; }
+  .mast { text-align:center; padding:28px 0 0; border-bottom:3px double var(--ink); }
+  .mast .name { font:800 54px "Playfair Display", serif; letter-spacing:-.01em; text-decoration:none; }
+  .mast nav { display:flex; justify-content:center; gap:36px; padding:14px 0; border-top:1px solid var(--ink); margin-top:14px; font:600 13px "Work Sans", sans-serif; letter-spacing:.14em; text-transform:uppercase; }
+  .mast nav a { text-decoration:none; }
+  .lead { display:grid; grid-template-columns:1fr 1.05fr; gap:0; margin:42px 0 0; background:var(--green); color:#F3EEE3; }
+  .lead .photo { background:url(../../src/assets/Treasure_Laurie.jpg) center 20%/cover; min-height:600px; }
+  .lead .copy { padding:60px 56px; display:flex; flex-direction:column; justify-content:center; }
+  .lead h1 { font-size:60px; }
+  .lead h1 i { color:var(--gold); font-weight:500; }
+  .lead p { font-size:20px; color:#d9e2dc; }
+  .by { font:500 14px "Work Sans", sans-serif; letter-spacing:.06em; opacity:.8; margin:8px 0 26px; }
+  .btn { display:inline-block; background:var(--gold); color:#1d1a12; text-decoration:none; font:600 15px "Work Sans", sans-serif; letter-spacing:.08em; text-transform:uppercase; padding:15px 26px; align-self:flex-start; }
+  .btn.dark { background:var(--ink); color:#fff; }
+  .cols { display:grid; grid-template-columns:2fr 1fr; gap:60px; padding:70px 0; border-bottom:1px solid var(--rule); }
+  .story p:first-of-type::first-letter { float:left; font:800 86px/.8 "Playfair Display", serif; padding:8px 12px 0 0; color:var(--green); }
+  .story h2 { font-size:40px; }
+  .story .two { column-count:2; column-gap:40px; }
+  .pull { border-top:3px solid var(--gold); border-bottom:1px solid var(--rule); padding:24px 0; font:italic 500 26px/1.35 "Playfair Display", serif; margin:0 0 30px; }
+  .pull cite { display:block; font:600 12px "Work Sans", sans-serif; letter-spacing:.18em; text-transform:uppercase; font-style:normal; color:var(--soft); margin-top:12px; }
+  aside .box { background:#fff; padding:26px; border:1px solid var(--rule); }
+  aside .box h3 { font-size:22px; }
+  aside img { width:90px; float:right; margin-left:12px; }
+  .books { padding:70px 0; }
+  .books-head { display:flex; justify-content:space-between; align-items:end; border-bottom:1px solid var(--ink); padding-bottom:14px; margin-bottom:40px; }
+  .books-head h2 { font-size:44px; margin:0; }
+  .bk { display:grid; grid-template-columns:260px 1fr 220px; gap:44px; padding:34px 0; border-bottom:1px solid var(--rule); align-items:center; }
+  .bk img, .gcover { width:260px; aspect-ratio:3/4; object-fit:cover; box-shadow:10px 12px 0 var(--rule); }
+  .gcover { background:#fff url(../../src/assets/GoodGirlKarma/page1-min.jpg) center 60%/150% no-repeat; display:flex; justify-content:center; padding-top:18px; font:700 26px "Playfair Display", serif; color:#8a4214; }
+  .bk h3 { font-size:36px; }
+  .bk .facts { font:500 13px "Work Sans", sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--soft); }
+  .buy { text-align:right; }
+  .buy .price { font:700 34px "Playfair Display", serif; }
+  .buy .list { font-size:14px; color:var(--soft); margin-bottom:14px; }
+  .buy a.alt { display:block; font:500 13px "Work Sans", sans-serif; margin-top:12px; color:var(--soft); }
+  .letters { background:var(--green); color:#F3EEE3; padding:70px 0; }
+  .letters .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:40px; }
+  .letters p { font-style:italic; }
+  .letters cite { font:600 12px "Work Sans", sans-serif; letter-spacing:.2em; text-transform:uppercase; font-style:normal; color:var(--gold); }
+  .dispatch { display:grid; grid-template-columns:1fr 1fr; gap:60px; padding:70px 0; align-items:center; }
+  .dispatch form { display:flex; border:2px solid var(--ink); }
+  .dispatch input { flex:1; border:0; padding:16px; font:inherit; background:#fff; }
+  .dispatch button { border:0; }
+  footer { border-top:3px double var(--ink); padding:30px 0 90px; font:500 13px "Work Sans", sans-serif; color:var(--soft); display:flex; justify-content:space-between; }
+  .mk { position:fixed; bottom:12px; left:50%; transform:translateX(-50%); background:#222; color:#eee; font:13px system-ui, sans-serif; padding:8px 16px; border-radius:999px; z-index:99; white-space:nowrap; }
+  .mk a { color:#ffd27a; margin-left:10px; }
+  @media (max-width:900px) {
+    .mast .name { font-size:34px; } .mast nav { gap:16px; flex-wrap:wrap; }
+    .lead, .cols, .bk, .dispatch, .letters .grid { grid-template-columns:1fr; } .lead .photo { min-height:380px; }
+    .lead .copy { padding:36px 26px; } .lead h1 { font-size:40px; } .story .two { column-count:1; } .buy { text-align:left; }
+    .bk img, .gcover { width:200px; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">Every copy signed &amp; personally dedicated by the author · Ships from Minnesota</div>
+<div class="wrap">
+  <header class="mast">
+    <a class="name" href="#">Laurie Hanson</a>
+    <nav><a href="#">Books</a><a href="#">Our dogs</a><a href="#">Signed copies</a><a href="#">Giving back</a><a href="#">Journal</a><a href="#">Cart (0)</a></nav>
+  </header>
+
+  <section class="lead">
+    <div class="photo" role="img" aria-label="Laurie Hanson with Treasure, her golden retriever"></div>
+    <div class="copy">
+      <span class="kicker">Children's books · True stories</span>
+      <h1>Two golden retrievers. <i>Two true stories.</i></h1>
+      <p>Laurie has spent her life with dogs: in the show ring, on agility courses, in therapy work and behind a sled. Her picture books bring that bond to the children in your life.</p>
+      <div class="by">Written and signed by Laurie Hanson · Ramsey, Minnesota</div>
+      <a class="btn" href="#books">See the books</a>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div class="story">
+      <span class="kicker">The story behind the stories</span>
+      <h2>“Treasure wasn't just a dog”</h2>
+      <div class="two">
+        <p>Treasure was born on Laurie's birthday. She grew up to be a teammate, a great friend, and a joy to live with, and she was especially loved by Laurie's daughter.</p>
+        <p>Laurie wanted to capture the enthusiasm Treasure brought to every day. A book was the perfect way to do it, with Treasure at the heart of the story. Years later, Karma inspired a second book, for even younger readers.</p>
+        <p>Today Laurie lives with three golden retrievers, all related to Treasure. She signs every copy sold here herself.</p>
+      </div>
+      <p><a class="btn dark" href="#">Read Laurie's story</a></p>
+    </div>
+    <aside>
+      <blockquote class="pull">“She sat still on her grandma's lap and insisted that Grandma read it over and over.”<cite>Stephanie</cite></blockquote>
+      <div class="box"><img src="../../src/assets/PurpleDragonflyLogo.png" alt="Purple Dragonfly Book Awards"><h3>Award winner</h3><p style="font-size:16px;margin:0">Treasure's Gift won the 2017 Purple Dragonfly Award for Best Children's Book, Animal/Pet category.</p></div>
+    </aside>
+  </section>
+
+  <section class="books" id="books">
+    <div class="books-head"><h2>The books</h2><span class="kicker">Signed copies ship in 3–5 days</span></div>
+    <article class="bk">
+      <div class="gcover">Good Girl, Karma</div>
+      <div><span class="facts">For ages 2–5 · Softcover · 15 pages</span><h3>Good Girl, Karma</h3>
+        <p>Short, warm scenes of all the good things Karma does, in soft watercolor. Karma took part in the Morris Animal Foundation's Golden Retriever Lifetime Study, and the book supports the Foundation.</p></div>
+      <div class="buy"><div class="price">$5.00</div><div class="list">List price $13.95</div><a class="btn" href="#">Add signed copy</a><a class="alt" href="#">Also on Amazon (unsigned) ↗</a></div>
+    </article>
+    <article class="bk">
+      <img src="../../src/assets/carousel/Cover-min.jpg" alt="Treasure's Gift cover">
+      <div><span class="facts">For ages 5–8 · Hardcover · 36 pages, 7 chapters</span><h3>Treasure's Gift</h3>
+        <p>Annie has moved to a new town just before her birthday, and she has no friends yet. Treasure sets out to help. An award-winning first chapter book.</p></div>
+      <div class="buy"><div class="price">$5.00</div><div class="list">List price $16.95</div><a class="btn" href="#">Add signed copy</a><a class="alt" href="#">Also on Amazon (unsigned) ↗</a></div>
+    </article>
+  </section>
+</div>
+
+<section class="letters"><div class="wrap">
+  <span class="kicker">Letters from readers</span><h2 style="font-size:40px;margin-bottom:36px">“The best gift ever”</h2>
+  <div class="grid">
+    <div><p>I've purchased two of these books and given them to young children as gifts. They were in love with the book.</p><cite>Mark</cite></div>
+    <div><p>I gave this book to the children of 3 of my friends and they all said it was the “best gift ever!” Parents loved it too!</p><cite>Susan</cite></div>
+    <div><p>What a wonderful book! We gave to a lovely, and lively, little girl on Christmas Eve. She simply loved it!</p><cite>Stephanie</cite></div>
+  </div>
+</div></section>
+
+<div class="wrap">
+  <section class="dispatch">
+    <div><span class="kicker">The dispatch</span><h2 style="font-size:38px">News from the kennel, and book three</h2><p>Occasional letters from Laurie: dog stories, signing events, and first word on the next book.</p></div>
+    <form onsubmit="return false"><input type="email" placeholder="Your email" aria-label="Email"><button class="btn">Subscribe</button></form>
+  </section>
+  <footer><span>© Laurie Hanson Books</span><span>Libraries &amp; schools · Shipping · Privacy · Contact</span></footer>
+</div>
+<div class="mk">Mockup 5 of 9 · Author's Journal <a href="4-open-book.html">← Prev</a><a href="index.html">All</a><a href="6-gift-shop.html">Next →</a></div>
+</body>
+</html>

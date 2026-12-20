@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.2, for review and iteration |
-| **Date** | 2026-11-06 |
+| **Status** | Draft v0.5, for review and iteration |
+| **Date** | 2026-12-20 |
 | **Project** | Reskin and re-engineer lauriehansonbooks.com |
 | **Decisions needed** | See [§16 Open Questions](#16-open-questions). The first five affect scope the most. |
 
@@ -150,7 +150,7 @@ Based on a review of this repository and the live site on 2026-11-05. The last c
 /books                           All books, with "help me choose"
 /books/good-girl-karma           Book page
 /books/treasures-gift            Book page
-/books/<book-3>                  Book page (coming-soon, then live)
+/books/cara-nose-it-all          Book page (coming soon with pre-order, then live)
 /signed-copies                   How signing and dedications work
 /libraries-and-schools           For librarians and educators
 /about                           Meet Laurie, Treasure and Karma
@@ -171,6 +171,7 @@ Based on a review of this repository and the live site on 2026-11-05. The last c
 | WEB-04 | Include a short "Meet Laurie" section linking to the About page | M |
 | WEB-05 | Include an email signup with a clear benefit, such as first word about the new book | M |
 | WEB-06 | Announce the third book when ready, without crowding the books on sale today | S |
+| WEB-07 | **Above the fold**, show that there are books for readers of different ages (currently 2–5, 5–8 and, coming soon, 8–18), with a quick way to go to the right book by age. The age ranges come from the catalog, so new books appear automatically (see CHO-02) | M |
 
 ### 5.3 Helping visitors choose
 
@@ -190,7 +191,7 @@ The content behind this is already strong:
 | **Best for** | Pre-readers and beginning readers | First and second graders; younger children read aloud |
 | **Format** | Softcover, 15 illustrated pages, short phrase and picture on each spread | Hardcover, 36 pages in seven chapters |
 | **Story** | Short scenes of the good things Karma does | Treasure helps Annie make friends after a move, before her birthday |
-| **Extra** | Supports the Morris Animal Foundation **[Confirm wording]** | 2017 Purple Dragonfly Award winner, Animal/Pet category |
+| **Extra** | AKC Family Book Award **[Confirm year and exact award name]**; supports the Morris Animal Foundation **[Confirm wording]** | 2017 Purple Dragonfly Award winner, Animal/Pet category |
 
 ### 5.4 Book detail pages
 
@@ -278,7 +279,7 @@ The content behind this is already strong:
 |---|---|---|
 | NEW-01 | Adding a book is a back-office task needing no code, including its pages, sitemap entry, comparison and structured data | M |
 | NEW-02 | A "Coming soon" page with a notify-me signup, tagged to that book, at a stable URL that later becomes the live page | M |
-| NEW-03 | Optional pre-orders: payment now, shipped at release, shown separately in fulfilment | S |
+| NEW-03 | Pre-orders, starting with *Cara Nose It All*: payment now, shipped at release, shown separately in fulfilment. The landing page cover image shows the title, "Coming soon" and "Pre-order" | M |
 | NEW-04 | A launch campaign to the notify-me list, then all subscribers, then past customers (MKT-06) | S |
 | NEW-05 | Support series or book groupings (e.g., "Golden Retriever Stories") | C |
 
@@ -633,7 +634,7 @@ The recommended default applies if nothing else is decided. Answers should be re
 | **Q10** | **Is Laurie registered to collect sales tax? Is she operating as a business entity?** | Laurie / accountant | Accountant review before launch | |
 | **Q11** | Ship outside the U.S.? | Laurie | U.S. only; Canada later if requested | |
 | **Q12** | How long should dedications be retained? | Owner | 24 months | |
-| **Q13** | **What's known about Book 3?** Title, audience, format, publication date, and may it be publicized now? | Laurie | Coming-soon page once a title can be shared | |
+| **Q13** | **What's known about Book 3?** Title, audience, format, publication date, and may it be publicized now? | Laurie | Coming-soon page once a title can be shared | Partial, 2026-12-20: *Cara Nose It All*, for ages 8–18 (previously 12–18); coming soon, with pre-orders. Price, format and release date still open |
 | Q14 | Exact Morris Animal Foundation arrangement: What share of proceeds, which books, and which sales channels? Is the logo approved? | Laurie | Don't publish until confirmed | |
 | Q15 | Is the audience for school visits or speaking worth a dedicated offer? | Laurie | Inquiry form only | |
 | Q16 | Other awards, press or reviews? (e.g., contest entries) Which testimonials apply to which book? | Laurie | Use only confirmed items | |
@@ -675,7 +676,7 @@ Confirm each with Laurie before publication.
 | Publisher | **Unknown** | **To confirm**; a web search suggested "Write Place" |
 | Publication date | **Unknown** | 2022 copyright *(retailer listing)* |
 | Current price | $5.00, "normally" $16.95 *(code)* | $5.00, "normally" $13.95 *(code)* |
-| Award | 2017 Purple Dragonfly Award, Best Children's Book, Animal/Pet category *(site copy)* | None on file |
+| Award | 2017 Purple Dragonfly Award, Best Children's Book, Animal/Pet category *(site copy)* | AKC Family Book Award *(owner, 2026-11-10; year and exact name to confirm)* |
 | Amazon | [Listing](https://www.amazon.com/Treasures-Gift-Laurie-Hanson/dp/1592986234) *(URL in code; not verified, the page refused automated access)* | **Needed** |
 | Library | Held in Minnesota's [MNLink catalog](https://search.mnlink.org/Record/1dab1fde-75c4-4876-98c1-ce4f65557da6), which shows holdings rather than a place to buy. **Purchase catalog needed** | **Needed** |
 | Cause | None on file | Proceeds shared with Morris Animal Foundation; real Karma took part in its Golden Retriever Lifetime Study *([retailer listing](https://pastforward.org/products/good-girl-karma-9798985474619))* |
@@ -686,5 +687,8 @@ Confirm each with Laurie before publication.
 
 | Version | Date | Notes |
 |---|---|---|
+| 0.5 | 2026-12-20 | Book three is *Cara Nose It All*, coming soon with pre-orders (§5.1, NEW-03 raised from S to M, Q13) |
+| 0.4 | 2026-12-20 | Book three is for ages 8–18, changed from 12–18 (WEB-07, Q13) |
 | 0.1 | 2026-11-05 | First draft, from a review of the code and live site |
+| 0.3 | 2026-11-10 | Good Girl, Karma's AKC Family Book Award (§5.3, Appendix A); book three is for ages 12–18 (Q13); ages shown above the fold (WEB-07) |
 | 0.2 | 2026-11-06 | Owner notes: no traffic, so no launch freeze (LCH-01, LCH-04, LCH-06, Phase 0, risks, §12); analytics in the back office (RPT-04, RPT-08, RPT-09, BO-04); page-turning viewer (BK-07 to BK-10, Q20); discount pricing is deliberate and configurable (BO-31, CMP-04, CHK-16, Q3); configurable shipping (BO-33, BO-36) |

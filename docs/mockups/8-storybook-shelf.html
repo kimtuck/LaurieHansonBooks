@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 8 · Storybook + Growing-Up Shelf · Laurie Hanson Books</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Nunito+Sans:wght@400;600;700;800&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --paper:#FBF6EC; --paper2:#F3EAD8; --ink:#3B2F2A; --soft:#6B5D55; --amber:#B8741A; --amberLt:#F2D59B; --sky:#5E93BD; --navy:#2E3A57; --wood:#C99A63; --woodDk:#9C6E3E; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:18px/1.6 "Nunito Sans", system-ui, sans-serif; }
+  a { color:inherit; }
+  h1,h2,h3 { font-family:Fraunces, Georgia, serif; line-height:1.12; margin:0 0 .5em; }
+  .wrap { max-width:1180px; margin:0 auto; padding:0 28px; }
+  nav { display:flex; align-items:center; justify-content:space-between; padding:18px 0; }
+  .logo { font-family:Fraunces, serif; font-size:24px; font-weight:700; text-decoration:none; }
+  .logo span { font-family:Caveat, cursive; color:var(--amber); font-size:28px; }
+  nav ul { display:flex; gap:28px; list-style:none; margin:0; padding:0; font-weight:600; font-size:16px; }
+  nav ul a { text-decoration:none; }
+  .cart { border:2px solid var(--ink); border-radius:999px; padding:6px 16px; }
+  .btn { display:inline-block; background:var(--amber); color:#fff; text-decoration:none; font-weight:700; padding:13px 26px; border-radius:999px; box-shadow:0 3px 0 #8d5810; border:0; cursor:pointer; font-size:16px; }
+  .btn.ghost { background:transparent; color:var(--ink); box-shadow:none; border:2px solid var(--ink); }
+
+  .top { display:grid; grid-template-columns:1.5fr 1fr; gap:40px; align-items:end; padding:6px 0 10px; }
+  .eyebrow { font-family:Caveat, cursive; font-size:28px; color:var(--amber); margin:0; }
+  .top h1 { font-size:48px; margin:0 0 .3em; }
+  .top .lead { font-size:19px; color:var(--soft); margin:0; max-width:32em; }
+  .note { background:#fffdf7; padding:18px 22px; border-radius:4px; box-shadow:0 12px 26px rgba(59,47,42,.16); transform:rotate(2.5deg); justify-self:end; max-width:330px; }
+  .note small { font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:var(--soft); }
+  .note .hand { font-family:Caveat, cursive; font-size:27px; line-height:1.15; color:#2c4f86; margin-top:6px; }
+  .note a { display:block; font-size:14px; font-weight:700; margin-top:8px; color:var(--amber); }
+
+  /* the shelf and age ruler: one equal segment per book (not to scale), each book centered over its own */
+  .shelfbox { position:relative; margin-top:18px; }
+  .shelf { position:relative; height:300px; }
+  .shelf::after { content:""; position:absolute; left:-10px; right:-10px; bottom:0; height:18px; background:linear-gradient(var(--wood), var(--woodDk)); border-radius:3px; box-shadow:0 10px 18px rgba(80,50,20,.22); }
+  .bk { position:absolute; bottom:18px; transform:translateX(-50%); text-align:center; text-decoration:none; transition:transform .2s; }
+  .bk:hover { transform:translateX(-50%) translateY(-8px); }
+  .bk .cv { width:176px; aspect-ratio:3/4; border-radius:3px 8px 8px 3px; box-shadow:-6px 10px 22px rgba(59,47,42,.28); background-size:cover; background-position:center; margin:0 auto; }
+  .cv.k { background:#fff url(../../src/assets/GoodGirlKarma/page1-min.jpg) center 60%/150% no-repeat; display:flex; justify-content:center; padding-top:10px; font:700 19px/1.1 Fraunces, serif; color:#7b3f12; }
+  .cv.t { background-image:url(../../src/assets/carousel/Cover-min.jpg); }
+  /* placeholder cover for Cara Nose It All; text scales with the cover's width */
+  .cv.n { container-type:inline-size; background:linear-gradient(160deg, #4a5c88, #1f2740); color:#f3e7cf; display:flex; flex-direction:column; justify-content:space-between; align-items:stretch; text-align:center; padding:0; font-family:Fraunces, serif; }
+  .cs, .po { display:block; font:800 9.5cqw/1 "Nunito Sans", sans-serif; letter-spacing:.06em; text-transform:uppercase; padding:5cqw 0; }
+  .cs { background:var(--amberLt); color:#3b2f2a; border-radius:3px 8px 0 0; } .po { background:var(--amber); color:#fff; border-radius:0 0 8px 3px; }
+  .mid { display:block; } .paw { display:block; width:28cqw; margin:0 auto 5cqw; } .mid b { display:block; font-size:15cqw; line-height:1.1; }
+  .ribbon { position:absolute; bottom:24px; right:-22px; background:var(--amber); color:#fff; font:800 10px/1.1 "Nunito Sans", sans-serif; letter-spacing:.02em; text-transform:uppercase; width:80px; height:80px; border-radius:50%; display:grid; place-items:center; text-align:center; padding:6px; box-shadow:0 4px 10px rgba(0,0,0,.2); transform:rotate(10deg); border:3px solid #fff; }
+  .tiny { position:absolute; bottom:18px; width:2.3%; height:110px; border-radius:3px; opacity:.55; }
+
+  .ruler { position:relative; height:66px; margin-top:16px; }
+  .ruler .line { position:absolute; left:0; right:0; top:22px; border-top:2px dotted #cdbb9b; }
+  .tick { position:absolute; top:14px; transform:translateX(-50%); font-size:13px; color:var(--soft); text-align:center; }
+  .tick::before { content:""; display:block; width:2px; height:10px; background:#cdbb9b; margin:0 auto 8px; }
+  .span { position:absolute; top:12px; height:22px; border-radius:999px; display:flex; align-items:center; justify-content:center; font:800 13px "Nunito Sans", sans-serif; color:#fff; text-decoration:none; box-shadow:0 2px 0 rgba(0,0,0,.12); }
+  .span.k { background:#7DAF6A; } .span.t { background:var(--sky); } .span.n { background:var(--navy); }
+  .rlabel { position:absolute; right:0; top:44px; font-size:13px; color:var(--soft); }
+
+  .ctas { display:flex; gap:14px; justify-content:center; margin:18px 0 34px; flex-wrap:wrap; }
+
+  .strip { background:var(--paper2); padding:16px 0; font-weight:600; font-size:16px; }
+  .strip .wrap { display:flex; justify-content:space-around; gap:20px; flex-wrap:wrap; }
+  section { padding:76px 0; }
+  .center { text-align:center; }
+  h2 { font-size:40px; }
+  .sub { color:var(--soft); max-width:36em; margin:0 auto 40px; }
+  .rows { display:grid; gap:22px; }
+  .row { background:#fff; border-radius:18px; padding:24px 28px; display:grid; grid-template-columns:110px 150px 1fr 200px; gap:28px; align-items:center; }
+  .row .ages { font:700 30px/1 Fraunces, serif; text-align:center; }
+  .row .ages small { display:block; font:700 13px "Nunito Sans", sans-serif; color:var(--soft); margin-top:6px; }
+  .row .cv { width:130px; aspect-ratio:3/4; border-radius:3px 8px 8px 3px; box-shadow:-5px 8px 18px rgba(0,0,0,.18); background-size:cover; background-position:center; }
+  .row .cv.k { font-size:15px; }
+  .row h3 { font-size:26px; margin-bottom:4px; }
+  .row p { font-size:16px; margin:6px 0 0; }
+  .award { font-size:14px; color:var(--amber); font-weight:800; }
+  .buy { text-align:right; }
+  .price { font-size:24px; font-weight:800; }
+  .price s { display:block; font-size:14px; font-weight:400; color:var(--soft); text-decoration:none; margin-bottom:8px; }
+  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:26px; counter-reset:s; }
+  .step { background:#fff; padding:28px; border-radius:18px; }
+  .step::before { counter-increment:s; content:counter(s); display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:var(--amber); color:#fff; font:700 21px Fraunces, serif; margin-bottom:12px; }
+  .step h3 { font-size:21px; }
+  .quotes { display:grid; grid-template-columns:repeat(3,1fr); gap:26px; }
+  blockquote { margin:0; padding:26px; background:#fff; border-radius:18px; position:relative; font-size:17px; }
+  blockquote::before { content:"“"; font:700 70px/1 Fraunces, serif; color:var(--amberLt); position:absolute; top:6px; left:16px; }
+  blockquote p { position:relative; margin-top:18px; }
+  cite { font-family:Caveat, cursive; font-size:24px; font-style:normal; color:var(--amber); }
+  .meet { display:grid; grid-template-columns:360px 1fr; gap:60px; align-items:center; }
+  .meet img { width:100%; border-radius:200px 200px 18px 18px; }
+  .meet .hand { font-family:Caveat, cursive; font-size:30px; color:var(--amber); margin:0; }
+  footer { padding:40px 0 90px; color:var(--soft); font-size:15px; }
+  footer .wrap { display:flex; justify-content:space-between; flex-wrap:wrap; gap:20px; }
+  .mk { position:fixed; bottom:12px; left:50%; transform:translateX(-50%); background:#222; color:#eee; font:13px system-ui, sans-serif; padding:8px 16px; border-radius:999px; z-index:99; white-space:nowrap; }
+  .mk a { color:#ffd27a; margin-left:10px; }
+
+  /* books stand side by side: keep badges on their own cover, and covers narrower than their slot */
+  @media (min-width:901px) {
+    .bk .cv { width:min(176px, 15vw); } .bk .cv.k { font-size:min(19px, 1.6vw); }
+    .ribbon { right:5px; bottom:8px; }
+  }
+
+  /* phones: shelf becomes a horizontal row of three age cards */
+  @media (max-width:900px) {
+    nav ul li:not(:last-child) { display:none; }
+    .top { grid-template-columns:1fr; } .note { display:none; } .top h1 { font-size:34px; }
+    .shelf { height:auto; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; padding-bottom:26px; }
+    .bk { position:relative; left:auto !important; bottom:auto; transform:none; } .bk:hover { transform:none; } .bk .cv { width:100%; } .ribbon { width:58px; height:58px; font-size:7.5px; padding:2px; right:4px; bottom:36px; }
+    .tiny { display:none; } .ruler { display:none; }
+    .bk::after { content:attr(data-age); display:block; margin-top:8px; font-weight:800; font-size:14px; }
+    .row { grid-template-columns:1fr; text-align:center; } .row .cv { margin:0 auto; } .buy { text-align:center; }
+    .steps, .quotes, .meet { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="#">Laurie Hanson <span>Books</span></a>
+    <ul><li><a href="#">Books</a></li><li><a href="#">Signed copies</a></li><li><a href="#">About Laurie</a></li><li><a href="#">Libraries &amp; schools</a></li><li><a class="cart" href="#">Cart (0)</a></li></ul>
+  </nav>
+
+  <header>
+    <div class="top">
+      <div>
+        <p class="eyebrow">Golden retriever stories, signed by the author</p>
+        <h1>A book for every age, from toddler to teen.</h1>
+        <p class="lead">Find their age below. Every copy is signed by Laurie and dedicated with your message.</p>
+      </div>
+      <div class="note"><small>Your message, in Laurie's hand</small><div class="hand">For Emma, may you always have a friend like Treasure! — Laurie</div><a href="#">How dedications work →</a></div>
+    </div>
+
+    <div class="shelfbox">
+      <div class="shelf" id="shelf">
+        <span class="tiny" style="left:0.5%;height:150px;background:#d7b79a"></span><span class="tiny" style="left:3%;height:118px;background:#e0b3a6"></span><span class="tiny" style="left:5.5%;height:166px;background:#b4cfa8"></span>
+        <span class="tiny" style="left:26%;height:132px;background:#c7b2d8"></span><span class="tiny" style="left:28.45%;height:104px;background:#e6c98e"></span><span class="tiny" style="left:30.9%;height:158px;background:#a9c3d6"></span><span class="tiny" style="left:33.35%;height:124px;background:#a9c3d6"></span><span class="tiny" style="left:35.8%;height:170px;background:#d7b79a"></span><span class="tiny" style="left:38.25%;height:112px;background:#e0b3a6"></span>
+        <span class="tiny" style="left:59.4%;height:144px;background:#b4cfa8"></span><span class="tiny" style="left:61.85%;height:128px;background:#c7b2d8"></span><span class="tiny" style="left:64.3%;height:162px;background:#e6c98e"></span><span class="tiny" style="left:66.75%;height:108px;background:#e6c98e"></span><span class="tiny" style="left:69.2%;height:152px;background:#a9c3d6"></span><span class="tiny" style="left:71.65%;height:136px;background:#d7b79a"></span>
+        <span class="tiny" style="left:92.4%;height:120px;background:#e0b3a6"></span><span class="tiny" style="left:94.9%;height:164px;background:#b4cfa8"></span><span class="tiny" style="left:97.4%;height:140px;background:#c7b2d8"></span>
+        <a class="bk" href="#k" data-age="Ages 2–5" style="left:16.7%"><div class="cv k">Good Girl, Karma</div><span class="ribbon">AKC Family Book Award</span></a>
+        <a class="bk" href="#t" data-age="Ages 5–8" style="left:50%"><div class="cv t"></div><span class="ribbon">Purple Dragonfly Award</span></a>
+        <a class="bk" href="#n" aria-label="Cara Nose It All, ages 8–18. Coming soon, pre-order now" data-age="Ages 8–18" style="left:83.3%"><div class="cv n"><span class="cs">Coming soon</span><span class="mid"><svg class="paw" viewBox="0 0 60 54" aria-hidden="true" fill="#f2c879"><ellipse cx="9" cy="24" rx="6" ry="8.5" transform="rotate(-20 9 24)"/><ellipse cx="22" cy="11" rx="6.5" ry="9.5" transform="rotate(-6 22 11)"/><ellipse cx="38" cy="11" rx="6.5" ry="9.5" transform="rotate(6 38 11)"/><ellipse cx="51" cy="24" rx="6" ry="8.5" transform="rotate(20 51 24)"/><path d="M30 25c-9 0-17 11-17 19 0 6 5 8 9 7 3-1 5-2 8-2s5 1 8 2c4 1 9-1 9-7 0-8-8-19-17-19Z"/></svg><b>Cara<br>Nose It All</b></span><span class="po">Pre-order now</span></div></a>
+      </div>
+      <div class="ruler" aria-label="Age guide">
+        <div class="line"></div>
+        <span class="tick" style="left:0%">2</span><span class="tick" style="left:33.3%">5</span><span class="tick" style="left:66.7%">8</span><span class="tick" style="left:100%">18</span>
+        <a class="span k" href="#k" style="left:0;width:33.1%">Ages 2–5 · read aloud</a>
+        <a class="span t" href="#t" style="left:33.4%;width:33.1%">Ages 5–8 · new readers</a>
+        <a class="span n" href="#n" style="left:66.8%;width:33.2%">Ages 8–18 · tweens &amp; teens</a>
+        <span class="rlabel">Reader's age</span>
+      </div>
+    </div>
+    <div class="ctas"><a class="btn" href="#books">Shop signed copies</a><a class="btn ghost" href="#n">Pre-order Cara Nose It All</a></div>
+  </header>
+</div>
+
+<div class="strip"><div class="wrap"><span>✍️ Signed &amp; personally dedicated</span><span>🏆 AKC Family Book Award</span><span>🏆 Purple Dragonfly Award</span><span>📦 Ships from Minnesota</span></div></div>
+
+<section id="books"><div class="wrap">
+  <div class="center"><h2>Find their book</h2><p class="sub">True stories inspired by Laurie's own golden retrievers, written for each stage of growing up.</p></div>
+  <div class="rows">
+    <article class="row" id="k">
+      <div class="ages">2–5<small>READ ALOUD</small></div>
+      <div class="cv k">Good Girl, Karma</div>
+      <div><div class="award">🏆 AKC Family Book Award</div><h3>Good Girl, Karma</h3><p>Short, sunny scenes of all the good things Karma does, with a soft watercolor picture on every page. Softcover, 15 illustrated pages.</p></div>
+      <div class="buy"><div class="price">$5.00<s>List price $13.95</s></div><a class="btn" href="#">Add signed copy</a></div>
+    </article>
+    <article class="row" id="t">
+      <div class="ages">5–8<small>NEW READERS</small></div>
+      <div class="cv t"></div>
+      <div><div class="award">🏆 Purple Dragonfly Award</div><h3>Treasure's Gift</h3><p>Annie moves to a new town just before her birthday. Can Treasure help her make a friend? Hardcover, 36 pages in seven chapters.</p></div>
+      <div class="buy"><div class="price">$5.00<s>List price $16.95</s></div><a class="btn" href="#">Add signed copy</a></div>
+    </article>
+    <article class="row" id="n">
+      <div class="ages">8–18<small>TWEENS &amp; TEENS</small></div>
+      <div class="cv n"><span class="cs">Coming soon</span><span class="mid"><svg class="paw" viewBox="0 0 60 54" aria-hidden="true" fill="#f2c879"><ellipse cx="9" cy="24" rx="6" ry="8.5" transform="rotate(-20 9 24)"/><ellipse cx="22" cy="11" rx="6.5" ry="9.5" transform="rotate(-6 22 11)"/><ellipse cx="38" cy="11" rx="6.5" ry="9.5" transform="rotate(6 38 11)"/><ellipse cx="51" cy="24" rx="6" ry="8.5" transform="rotate(20 51 24)"/><path d="M30 25c-9 0-17 11-17 19 0 6 5 8 9 7 3-1 5-2 8-2s5 1 8 2c4 1 9-1 9-7 0-8-8-19-17-19Z"/></svg><b>Cara<br>Nose It All</b></span><span class="po">Pre-order now</span></div>
+      <div><div class="award" style="color:var(--navy)">Coming soon · Pre-order now</div><h3>Cara Nose It All</h3><p>Laurie's first book for tweens and teens. Pre-order now and Laurie will sign your copy, with your message inside, when it's released.</p></div>
+      <div class="buy"><div class="price" style="font-size:16px;margin-bottom:8px">Price to be announced</div><a class="btn" href="#">Pre-order</a><div style="margin-top:8px"><a href="#" style="font-size:14px;font-weight:700;color:var(--amber)">Or email me when it's out</a></div></div>
+    </article>
+  </div>
+</div></section>
+
+<section style="background:var(--paper2)"><div class="wrap">
+  <div class="center"><h2>How your signed copy is made</h2><p class="sub">Just a few days from your note to their bookshelf.</p></div>
+  <div class="steps">
+    <div class="step"><h3>Write your message</h3><p>Add a dedication to each copy at checkout, or leave it blank for Laurie's signature only.</p></div>
+    <div class="step"><h3>Laurie signs it</h3><p>She writes your message by hand on the title page, in her own pen.</p></div>
+    <div class="step"><h3>It's on its way</h3><p>Shipped from Minnesota with tracking. Gift orders ship without prices.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="center"><h2>“Read it again, Grandma!”</h2><p class="sub">What families say after the wrapping paper comes off.</p></div>
+  <div class="quotes">
+    <blockquote><p>What a wonderful book! We gave to a lovely, and lively, little girl on Christmas Eve. She sat still on her grandma's lap and insisted that Grandma read it over and over.</p><cite>Stephanie</cite></blockquote>
+    <blockquote><p>I've purchased two of these books and given them to young children as gifts. They were in love with the book. Wonderfully written and illustrated.</p><cite>Mark</cite></blockquote>
+    <blockquote><p>I gave this book to the children of 3 of my friends and they all said it was the “best gift ever!” Parents loved it too!</p><cite>Susan</cite></blockquote>
+  </div>
+</div></section>
+
+<section style="padding-top:10px"><div class="wrap meet">
+  <img src="../../src/assets/Treasure_Laurie.jpg" alt="Laurie Hanson with Treasure">
+  <div>
+    <p class="hand">Hi, I'm Laurie.</p>
+    <h2>I've loved and shown dogs my whole life.</h2>
+    <p>Treasure wasn't just a dog: she was a teammate, a great friend and a joy to live with. I write to capture that joy for readers of every age. From my home in Ramsey, Minnesota, I sign every copy myself.</p>
+    <a class="btn ghost" href="#">Read my story</a>
+  </div>
+</div></section>
+
+<footer><div class="wrap"><span>© Laurie Hanson Books · Ramsey, Minnesota</span><span>Shipping &amp; returns · Privacy · Contact</span></div></footer>
+<div class="mk">Mockup 8 of 9 · Storybook + Growing-Up Shelf <a href="7-storybook-picker.html">← Prev</a><a href="index.html">All</a><a href="9-storybook-rotating.html">Next →</a></div>
+</body>
+</html>
