@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft v0.5, for review and iteration |
+| **Status** | Draft v0.6, for review and iteration |
 | **Date** | 2026-12-20 |
 | **Project** | Reskin and re-engineer lauriehansonbooks.com |
 | **Decisions needed** | See [§16 Open Questions](#16-open-questions). The first five affect scope the most. |
@@ -528,6 +528,8 @@ Data retention: keep financial records for the period the accountant advises; pr
 | **Tone of voice** | First-person, warm, gently funny and honest. Written for adults choosing a gift; not babyish |
 | **Avoid** | Autoplay, pop-ups on arrival, stock template imagery, countdown timers or false urgency, and sale-style clutter |
 
+**Front page design (chosen 2026-12-20):** the storybook shelf, in [docs/mockups/8-storybook-shelf.html](mockups/8-storybook-shelf.html). It is built in `site/`.
+
 **Deliverables before build:** style tile or moodboard; mobile and desktop mockups of Home, Book, Cart/Checkout and the back-office order page; a clickable prototype; and a quick test with two or three people in the target audience.
 
 ---
@@ -567,7 +569,7 @@ If Option C is chosen:
 - **Database:** Managed Postgres, such as Supabase or Neon. Order data is relational, and reporting is simpler than with Firestore.
 - **Authentication:** A managed provider with MFA.
 - **Images:** A CDN or image service, keeping originals outside the repo.
-- **Approach:** A new build rather than incremental upgrades. Reuse the content, artwork and order data, not the code.
+- **Approach:** A new build rather than incremental upgrades. Reuse the content, artwork and order data, not the code. **Confirmed by the owner 2026-12-20:** the new site completely replaces the current one. It lives in `site/`.
 
 ---
 
@@ -687,6 +689,7 @@ Confirm each with Laurie before publication.
 
 | Version | Date | Notes |
 |---|---|---|
+| 0.6 | 2026-12-20 | Front page design chosen (§10); new site confirmed as a full replacement, started in Nuxt in `site/` (§12) |
 | 0.5 | 2026-12-20 | Book three is *Cara Nose It All*, coming soon with pre-orders (§5.1, NEW-03 raised from S to M, Q13) |
 | 0.4 | 2026-12-20 | Book three is for ages 8–18, changed from 12–18 (WEB-07, Q13) |
 | 0.1 | 2026-11-05 | First draft, from a review of the code and live site |
