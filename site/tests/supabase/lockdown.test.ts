@@ -22,6 +22,11 @@ const rest = (path: string, key: string, init: RequestInit = {}) =>
   fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, 'content-type': 'application/json', ...init.headers } })
 
 describe.skipIf(!url || !publicKey)('a running Supabase is locked to the public key', () => {
+  it('is refused by the database itself, not for a mistyped key', async () => {
+    const res = await rest('books?select=slug', publicKey!)
+    expect(await res.json()).toMatchObject({ code: '42501' })
+  })
+
   it.each(TABLES)('reveals nothing from %s', async (table) => {
     const res = await rest(`${table}?select=*&limit=1`, publicKey!)
     if (res.ok) expect(await res.json()).toEqual([])
@@ -39,7 +44,7 @@ describe.skipIf(!url || !publicKey)('a running Supabase is locked to the public 
   })
 
   it.skipIf(!secretKey)('lets the server read the catalog with the secret key', async () => {
-    // Secret keys (sb_secret_…) go in `apikey` only; legacy service_role keys work there too
+    // For new-style keys (sb_secret_…), which go in `apikey` only. A legacy service_role key is refused here
     const res = await rest('books?select=slug,editions(format)&order=sort_order', secretKey!)
     expect(res.status).toBe(200)
     const books = (await res.json()) as { slug: string }[]

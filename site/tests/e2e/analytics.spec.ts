@@ -180,3 +180,13 @@ test.describe('the events address refuses', () => {
     expect(await (await send()).json()).toEqual({ accepted: 1 })
   })
 })
+
+test('a visitor given the copy cached for someone else keeps their own address', async ({ page, request }) => {
+  // Netlify keeps one copy of the page whatever the link's tags, so the first visitor's page is served to the next
+  const cached = await request.get('/?ref=stranger&fbclid=stranger-click-id')
+  const html = await cached.text()
+  expect(html.includes('stranger')).toBe(false)
+  await page.route((url) => url.pathname === '/', (route) => route.fulfill({ contentType: 'text/html', body: html }))
+  await page.goto('/', { waitUntil: 'networkidle' })
+  expect(new URL(page.url()).search).toBe('')
+})

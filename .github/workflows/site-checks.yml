@@ -68,7 +68,7 @@ jobs:
       - name: Lock-down test, through Supabase's own web address
         run: |
           eval "$(supabase status -o env)"
-          LOCKDOWN_REQUIRED=1 LOCKDOWN_SUPABASE_URL="$API_URL" LOCKDOWN_PUBLIC_KEY="$ANON_KEY" LOCKDOWN_SECRET_KEY="$SERVICE_ROLE_KEY" \
+          LOCKDOWN_REQUIRED=1 LOCKDOWN_SUPABASE_URL="$API_URL" LOCKDOWN_PUBLIC_KEY="${PUBLISHABLE_KEY:?}" LOCKDOWN_SECRET_KEY="${SECRET_KEY:?}" \
             npx vitest run --project lockdown
       - name: Database types, for comparison when they are adopted (stage 3)
         if: always()
