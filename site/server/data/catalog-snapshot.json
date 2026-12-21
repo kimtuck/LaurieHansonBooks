@@ -8,18 +8,28 @@
       "ageTo": 5,
       "stage": "read aloud",
       "blurb": "All the good things Karma does, told with one short phrase and one soft watercolor picture at a time. Softcover, 15 illustrated pages.",
+      "description": "Meet Karma, a golden retriever who likes to do good things. Each page pairs one short, easy phrase with a soft watercolor picture, so pre-readers can follow along and beginning readers can read it themselves.\n\n\"Karma likes to play games with you.\" \"Good Girl, Karma.\"\n\nIt's a quality softcover with durable pages, made to be read again and again. It will appeal to children who love dogs, especially golden retrievers, and to anyone who has had a very special dog in their life.",
+      "storyType": "Picture book: short scenes of the good things Karma does",
       "award": "AKC Family Book Award",
       "illustrator": null,
       "pageCount": 15,
       "expectedRelease": null,
+      "seoTitle": null,
+      "seoDescription": null,
       "print": {
         "id": "6e2a9d4b-1c7f-4b0a-8d3e-2f5c7a9b0e01",
         "format": "softcover",
         "availability": "available",
         "priceCents": 500,
         "preorderPriceCents": null,
-        "listPriceCents": 1395
-      }
+        "listPriceCents": 1395,
+        "isbn": "9798985474619",
+        "binding": "Softcover",
+        "publisher": null,
+        "publishedYear": 2022,
+        "dimensions": null
+      },
+      "links": []
     },
     {
       "slug": "treasures-gift",
@@ -28,18 +38,35 @@
       "ageTo": 8,
       "stage": "new readers",
       "blurb": "Annie moves to a new town just before her birthday. Can Treasure help her make a friend? Hardcover, 36 pages in seven chapters.",
+      "description": "Treasure loves her best friend, Annie. One day Annie hears some sad news: her family is moving. She's worried she won't have any friends in the new neighborhood, and her birthday is only two weeks away.\n\nTreasure can tell that Annie is sad. She tries hard to cheer her up, but without friends it will be a very lonely birthday party. Can Treasure help Annie make new friends? Of course. Treasure has a plan!\n\nTreasure's Gift is a fully illustrated chapter book, 36 pages in seven chapters, written for readers in first or second grade and loved by younger children when it's read aloud. It's a quality hardcover with durable pages, a little larger than most children's books, so it's easy for young hands to hold. It captures the special bond of growing up with a dog in the family.",
+      "storyType": "Illustrated chapter book: Treasure helps Annie make friends after a move",
       "award": "Purple Dragonfly Award",
       "illustrator": "Darcy Bell-Myers",
       "pageCount": 36,
       "expectedRelease": null,
+      "seoTitle": null,
+      "seoDescription": null,
       "print": {
         "id": "6e2a9d4b-1c7f-4b0a-8d3e-2f5c7a9b0e02",
         "format": "hardcover",
         "availability": "available",
         "priceCents": 500,
         "preorderPriceCents": null,
-        "listPriceCents": 1695
-      }
+        "listPriceCents": 1695,
+        "isbn": "9781592986231",
+        "binding": "Hardcover",
+        "publisher": null,
+        "publishedYear": null,
+        "dimensions": null
+      },
+      "links": [
+        {
+          "editionId": "6e2a9d4b-1c7f-4b0a-8d3e-2f5c7a9b0e02",
+          "seller": "amazon",
+          "label": "Amazon",
+          "url": "https://www.amazon.com/Treasures-Gift-Laurie-Hanson/dp/1592986234"
+        }
+      ]
     },
     {
       "slug": "cara-nose-it-all",
@@ -48,18 +75,28 @@
       "ageTo": 18,
       "stage": "tweens & teens",
       "blurb": "Laurie's first book for tweens and teens. Pre-order now and Laurie will sign your copy, with your message inside, when it's released.",
+      "description": null,
+      "storyType": null,
       "award": null,
       "illustrator": null,
       "pageCount": null,
       "expectedRelease": "2027-03-01",
+      "seoTitle": null,
+      "seoDescription": null,
       "print": {
         "id": "6e2a9d4b-1c7f-4b0a-8d3e-2f5c7a9b0e03",
         "format": "softcover",
         "availability": "preorder",
         "priceCents": 1795,
         "preorderPriceCents": 1595,
-        "listPriceCents": 1795
-      }
+        "listPriceCents": 1795,
+        "isbn": null,
+        "binding": null,
+        "publisher": null,
+        "publishedYear": null,
+        "dimensions": null
+      },
+      "links": []
     }
   ]
 }

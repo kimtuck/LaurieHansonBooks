@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
+import type { BookRow } from '../../shared/catalog.ts'
 
 const migrationsDir = new URL('../../supabase/migrations/', import.meta.url)
 
@@ -46,4 +47,21 @@ export async function asRole<T>(db: PGlite, role: 'anon' | 'authenticated' | 'se
   } finally {
     await db.exec('reset role')
   }
+}
+
+/** The same shape PostgREST returns for BOOK_SELECT: each book with its editions, and their links, embedded. */
+export async function catalogRows(db: PGlite): Promise<BookRow[]> {
+  const { rows } = await db.query<BookRow>(`
+    select b.slug, b.title, b.age_from, b.age_to, b.stage_label, b.blurb, b.description, b.story_type, b.award,
+           b.illustrator, b.page_count, b.sort_order, to_char(b.expected_release, 'YYYY-MM-DD') as expected_release,
+           b.seo_title, b.seo_description,
+           coalesce((select json_agg(json_build_object(
+             'id', e.id, 'format', e.format, 'availability', e.availability, 'price_cents', e.price_cents,
+             'preorder_price_cents', e.preorder_price_cents, 'list_price_cents', e.list_price_cents, 'isbn', e.isbn,
+             'binding', e.binding, 'publisher', e.publisher, 'published_year', e.published_year, 'dimensions', e.dimensions,
+             'retail_links', coalesce((select json_agg(json_build_object('seller', l.seller, 'label', l.label, 'url', l.url,
+               'sort_order', l.sort_order)) from public.retail_links l where l.edition_id = e.id), '[]'::json)))
+             from public.editions e where e.book_id = b.id), '[]'::json) as editions
+    from public.books b`)
+  return rows
 }
