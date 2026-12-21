@@ -1,4 +1,5 @@
 import { execFileSync, execSync } from 'node:child_process'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -38,9 +39,20 @@ function callAll(env: Record<string, string>, paths: string[]): Record<string, R
   return JSON.parse(output.slice(output.lastIndexOf('@@') + 2))
 }
 
-beforeAll(() => {
-  execSync('npx nuxt build', { cwd: root, stdio: 'pipe', env: { ...process.env, NITRO_PRESET: 'netlify' } })
-})
+function build(settings: Record<string, string>) {
+  execSync('npx nuxt build', { cwd: root, stdio: 'pipe', env: { ...process.env, ...settings, NITRO_PRESET: 'netlify' } })
+}
+
+/** The server code the build produced, to check a setting no reply shows. */
+function builtServerCode(): string {
+  const folder = `${root}.netlify/functions-internal/server`
+  return readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.mjs') && !file.includes('node_modules'))
+    .map((file) => readFileSync(`${folder}/${file}`, 'utf8'))
+    .join('\n')
+}
+
+beforeAll(() => build({ NUXT_SITE_ENV: 'test', NUXT_PUBLIC_SITE_INDEXABLE: 'false' }))
 
 describe('with the database answering', () => {
   let r: Record<string, Reply>
@@ -101,9 +113,16 @@ describe('with the database unreachable', () => {
   })
 })
 
+// netlify.toml's variables reach the build but not the running site, so these are given to the build only.
 describe('once launched', () => {
+  beforeAll(() => build({ NUXT_SITE_ENV: 'live', NUXT_PUBLIC_SITE_INDEXABLE: 'true' }))
+
+  it('counts visits as live', () => {
+    expect(builtServerCode()).toMatch(/["']?siteEnv["']?:\s*["']live["']/)
+  })
+
   it('lets search engines in', () => {
-    const r = callAll({ NUXT_DATA_STORE: 'memory', NUXT_PUBLIC_SITE_INDEXABLE: 'true' }, ['/', '/robots.txt'])
+    const r = callAll({ NUXT_DATA_STORE: 'memory' }, ['/', '/robots.txt'])
     expect(r['/']!.headers['x-robots-tag']).toBeUndefined()
     expect(r['/robots.txt']!.body).toContain('Disallow: /api/')
   })
