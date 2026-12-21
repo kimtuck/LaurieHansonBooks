@@ -31,6 +31,9 @@ export default defineNuxtConfig({
     dataStore: '',
     supabaseUrl: '',
     supabaseSecretKey: '',
+    /** MailerLite API key, and the group IDs for each signup interest as JSON (server/utils/mailerlite.ts) */
+    mailerliteApiKey: '',
+    mailerliteGroups: '',
     /** 'local', 'test' or 'live'. Events from anything but live are marked as test. */
     siteEnv: process.env.NUXT_SITE_ENV || 'local',
     public: {
@@ -49,6 +52,7 @@ export default defineNuxtConfig({
     '/shipping-returns': cached,
     '/privacy': cached,
     '/contact': cached,
+    '/signed-up': cached,
     '/cart': cached,
     '/checkout': { ssr: false, ...neverCached },
     '/order/**': { ssr: false, ...neverCached },

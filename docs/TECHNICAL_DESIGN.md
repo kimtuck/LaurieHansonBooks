@@ -151,7 +151,7 @@ PayPal sits behind a small server module (`createOrder`, `capture`, `getOrder`, 
 
 **Notifications:** read the raw body, then verify the signature with PayPal's `verify-webhook-signature`, using that environment's webhook ID, before anything else. Save the event (ignoring duplicates), then process it **if it isn't marked processed yet**, so a crash halfway is finished on PayPal's retry. Reply with an error when processing fails, so PayPal tries again (for about 3 days). A developer-only way to skip verification may exist locally, and a test proves it can't be switched on in live (SEC-08).
 
-**Emails:** sent straight after the order is saved, and retried by the scheduled job. Each uses a Resend idempotency key such as `order-<UUID>-confirmation`, so the browser route and a notification can't both send it. *Confirm the header name.* The test and live sites share Resend's limit of 100 emails a day.
+**Emails:** sent straight after the order is saved, and retried by the scheduled job. Each uses a Resend idempotency key such as `order-<UUID>-confirmation`, so the browser route and a notification can't both send it. *Confirm the header name.* **Resend account (decided 2026-12-21):** the owner's existing Resend account, which also serves another project. The site's domain is added there with its own sending subdomain, and test and live each get a sending-only key limited to that domain. The free plan's limits (100 emails a day, 3,000 a month) are shared by **every** domain in the account: the other project, test and live. Move to Pro if order emails come near them.
 
 **Pre-orders:** capturing the money when the order is placed is right, since an authorization lasts at most 29 days. PayPal may hold funds for a new seller until tracking is added, so stage 4 sends tracking numbers to PayPal when an order ships.
 
@@ -185,7 +185,7 @@ Columns: ID, time, name, schema version, visit ID, page, book, edition, pre-orde
 |---|---|---|
 | Keep both databases awake | Daily, **from stage 1** | Private operations repository |
 | Encrypted database backup | Nightly, from stage 1 for test and from launch for live | Same |
-| Check pending payments, retry emails, reduce events older than 25 months | Every 15 minutes | Netlify scheduled function |
+| Check pending payments, retry emails, add waiting signups to MailerLite (fewer than 5 attempts), reduce events older than 25 months | Every 15 minutes | Netlify scheduled function |
 | Test visit, to confirm events are saved | Daily, from launch | Operations repository |
 
 **Netlify job:** `site/netlify/functions/check-payments.mts` (`schedule: '*/15 * * * *'`), because Nitro's own scheduled tasks don't run on Netlify. It calls the internal route `/api/internal/reconcile` with a secret header, so the logic stays in the Nuxt app. Netlify runs scheduled functions only on the live site; in test the same route is triggered by hand or by a test. This keeps the live site's internal secret out of GitHub. It runs about 2,900 times a month; count that in the credit budget.

@@ -134,5 +134,15 @@ export default defineNuxtPlugin((nuxtApp) => {
   })
   window.addEventListener('pagehide', () => flush(true))
 
-  return { provide: { track } }
+  /** The visit's source labels, saved with a signup (MKT-01). Null when analytics is turned off. */
+  const visitSource = () => {
+    if (!enabled()) return null
+    try {
+      return currentVisit().visit.source
+    } catch {
+      return null
+    }
+  }
+
+  return { provide: { track, visitSource } }
 })

@@ -147,7 +147,13 @@ describe('snapshot', () => {
 })
 
 describe('loadCatalog', () => {
-  const failing = (loadCatalog: Store['loadCatalog']): Store => ({ kind: 'supabase', loadCatalog, insertEvents: async () => 0 })
+  const failing = (loadCatalog: Store['loadCatalog']): Store => ({
+    kind: 'supabase',
+    loadCatalog,
+    insertEvents: async () => 0,
+    saveSignup: async () => ({ id: 'x', synced: false, attempts: 0 }),
+    recordSignupSync: async () => {},
+  })
 
   it('uses the database when it answers', async () => {
     const store = createMemoryStore(toCatalogBooks([row({})]))

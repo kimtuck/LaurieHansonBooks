@@ -14,6 +14,7 @@ const b = computed(() => book.value!)
 const pages = computed(() => galleryFor(b.value.slug))
 const others = computed(() => books.value.filter((x) => x.slug !== b.value.slug))
 const preorder = computed(() => isPreorder(b.value))
+const notYetOut = computed(() => preorder.value || b.value.print?.availability === 'coming_soon')
 
 /** Quotes about this book; until they are matched to books (PRD Q16), the general ones */
 const quotes = computed(() => {
@@ -74,6 +75,14 @@ onMounted(() => track('book_view', { book: b.value.slug }))
       <BuyPanel class="buy" :book="b" />
     </div>
 
+    <section v-if="notYetOut" id="notify" class="wrap notify" aria-labelledby="notify-title">
+      <div class="card">
+        <h2 id="notify-title">Email me when it's out</h2>
+        <p>Be the first to know when <i>{{ b.title }}</i> is released<template v-if="b.expectedRelease">, expected {{ expectedLabel(b.expectedRelease) }}</template>. We'll send you an email when it's out.</p>
+        <SignupForm :interest="b.slug" :book="b.slug" button-label="Email me" />
+      </div>
+    </section>
+
     <section v-if="pages.length" class="wrap inside" aria-labelledby="inside-title">
       <h2 id="inside-title">Take a look inside</h2>
       <BookGallery :title="b.title" :pages="pages" cta-href="#buy" :cta-label="preorder ? 'Pre-order a signed copy' : 'Get a signed copy'" />
@@ -132,6 +141,8 @@ h1 { font-size: 46px; margin-bottom: 0.2em; }
 .lead { font-size: 20px; margin: 0 0 14px; }
 .credit { font-size: 15px; color: var(--soft); margin: 0; }
 
+.notify { max-width: 760px; padding-bottom: 0; scroll-margin-top: 20px; }
+.notify h2 { font-size: 30px; }
 .inside h2, .about h2 { margin-bottom: 18px; }
 .inside { max-width: 760px; }
 .about { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 48px; align-items: start; }

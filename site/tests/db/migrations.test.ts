@@ -5,7 +5,7 @@ import { snapshotBooks } from '../../server/utils/catalog'
 import type { EventRow } from '../../server/utils/events'
 import { asRole, catalogRows, freshDatabase, migrationFiles } from './setup'
 
-const TABLES = ['books', 'editions', 'retail_links', 'shipping_rule', 'settings', 'staff', 'events']
+const TABLES = ['books', 'editions', 'retail_links', 'shipping_rule', 'settings', 'staff', 'events', 'signups']
 
 let db: PGlite
 beforeAll(async () => {
@@ -80,6 +80,28 @@ describe('data rules', () => {
     await db.exec(`begin; update public.editions set list_price_cents = list_price_cents where format = 'hardcover'; commit;`)
     const after = await db.query<{ updated_at: Date }>(`select updated_at from public.editions where format = 'hardcover'`)
     expect(after.rows[0]!.updated_at.getTime()).toBeGreaterThanOrEqual(before.rows[0]!.updated_at.getTime())
+  })
+})
+
+describe('signups', () => {
+  const insert = (email: string, interest = 'newsletter') =>
+    db.query(`insert into public.signups (email, interest, page) values ($1, $2, '/') on conflict (email, interest) do update set page = excluded.page returning id`, [email, interest])
+
+  it('keeps one row per address and interest', async () => {
+    const first = await insert('reader@example.com')
+    const again = await insert('reader@example.com')
+    await insert('reader@example.com', 'cara-nose-it-all')
+    expect(again.rows).toEqual(first.rows)
+    const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from public.signups where email = 'reader@example.com'`)
+    expect(rows[0]!.n).toBe(2)
+  })
+
+  it.each([
+    ['an address that is not lowercased', 'Reader@Example.com'],
+    ['an address with spaces around it', ' reader@example.com'],
+    ['something that is not an address', 'not-an-address'],
+  ])('refuses %s', async (_label, email) => {
+    await expect(insert(email)).rejects.toThrow()
   })
 })
 

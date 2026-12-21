@@ -94,6 +94,17 @@ const steps = [
       <TestimonialCards :quotes="testimonials" :books="books" />
     </section>
 
+    <section class="tinted" aria-labelledby="news-title">
+      <div class="wrap news">
+        <div>
+          <p class="hand">Be the first to know</p>
+          <h2 id="news-title">News from Laurie</h2>
+          <p>First word when <i>Cara Nose It All</i> is out, and the occasional note from Laurie about new books.</p>
+        </div>
+        <SignupForm interest="newsletter" />
+      </div>
+    </section>
+
     <section class="wrap meet">
       <img src="/images/laurie-and-treasure.webp" alt="Laurie Hanson with her golden retriever, Treasure" width="760" height="1120" loading="lazy">
       <div>
@@ -145,11 +156,14 @@ h1 { font-size: 48px; margin-bottom: 0.3em; }
 .steps { counter-reset: step; }
 .steps .card::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 12px; border-radius: 50%; background: var(--amber); color: #fff; font: 700 21px var(--serif); }
 
+.news { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 60px; align-items: center; }
+.news h2 { margin-bottom: 0.3em; }
+.news p { margin: 0; }
 .meet { display: grid; grid-template-columns: 360px 1fr; gap: 60px; align-items: center; padding-top: 10px; }
 .meet img { width: 100%; height: auto; border-radius: 200px 200px 18px 18px; }
 
 @media (max-width: 900px) {
-  .three, .meet { grid-template-columns: 1fr; }
+  .three, .meet, .news { grid-template-columns: 1fr; }
   .hero { display: block; }
   .ctas { margin-bottom: 24px; }
   .note { max-width: 420px; margin: 0 auto 34px; transform: none; }

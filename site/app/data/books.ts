@@ -61,3 +61,13 @@ const galleries: Record<string, GalleryPage[]> = {
 }
 
 export const galleryFor = (slug: string): GalleryPage[] => galleries[slug] ?? []
+
+/** Extra lines in a book's buying panel, e.g. about its e-book (NEW-06) */
+const buyNotes: Record<string, string[]> = {
+  'cara-nose-it-all': [
+    'The e-book (EPUB and PDF) goes on sale when the book is released. Every signed copy bought here, including pre-orders, comes with the e-book at no extra cost.',
+    "The e-book is a download. It isn't signed or dedicated.",
+  ],
+}
+
+export const buyNotesFor = (slug: string): string[] => buyNotes[slug] ?? []

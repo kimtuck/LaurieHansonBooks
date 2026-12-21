@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { currentPriceCents, expectedLabel, formatCents, isPreorder, type CatalogBook } from '#shared/catalog'
+import { buyNotesFor } from '~/data/books'
 
 /**
  * Every way to buy one book (BK-02), with the signed copy first. The cart arrives in stage 3; until then the button
@@ -12,6 +13,7 @@ const price = computed(() => currentPriceCents(props.book))
 const expected = computed(() => expectedLabel(props.book.expectedRelease))
 /** Can a signed copy be bought (or pre-ordered) here at all? */
 const sellable = computed(() => price.value !== null)
+const notes = computed(() => buyNotesFor(props.book.slug))
 </script>
 
 <template>
@@ -30,6 +32,9 @@ const sellable = computed(() => price.value !== null)
       <p id="ordering-soon" class="soon">Online ordering opens soon.</p>
     </template>
     <p v-else class="note">Coming soon<template v-if="expected">, expected {{ expected }}</template>. Signed copies will be available here.</p>
+    <ul v-if="notes.length" class="notes">
+      <li v-for="note in notes" :key="note">{{ note }}</li>
+    </ul>
     <NuxtLink class="how" to="/signed-copies" :prefetch="false">How signed copies work</NuxtLink>
 
     <div v-if="book.links.length" class="elsewhere">
@@ -54,6 +59,8 @@ const sellable = computed(() => price.value !== null)
 .btn:disabled { cursor: not-allowed; opacity: 0.55; box-shadow: none; }
 .btn:disabled:hover { background: var(--amber); }
 .soon { font-size: 14px; font-weight: 700; color: var(--soft); text-align: center; margin: 6px 0 0; }
+.notes { margin: 14px 0 0; padding: 12px 14px 12px 30px; background: var(--paper); border-radius: 12px; font-size: 15px; }
+.notes li + li { margin-top: 6px; }
 .how { display: inline-block; margin-top: 12px; font-size: 15px; font-weight: 700; color: var(--amber); }
 .elsewhere { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--paper2); }
 .elsewhere h3 { font: 800 14px/1.3 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); margin: 0 0 6px; }
