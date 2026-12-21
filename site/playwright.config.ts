@@ -31,7 +31,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], userAgent: DESKTOP_UA, channel: process.env.CI ? undefined : 'chrome' } },
-    { name: 'phone', use: { ...devices['Pixel 7'], channel: process.env.CI ? undefined : 'chrome' }, testMatch: /home\.spec\.ts/ },
+    { name: 'phone', use: { ...devices['Pixel 7'], channel: process.env.CI ? undefined : 'chrome' }, testMatch: /(home|books)\.spec\.ts/ },
   ],
   webServer: [
     server(PORT, { NUXT_DATA_STORE: 'memory' }),

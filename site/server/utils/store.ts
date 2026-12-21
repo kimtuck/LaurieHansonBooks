@@ -13,6 +13,28 @@ export interface Store {
   loadCatalog(signal: AbortSignal): Promise<CatalogBook[]>
   /** Saves events, ignoring any ID already saved. Returns how many were new. */
   insertEvents(rows: EventRow[]): Promise<number>
+  /** Saves a signup, or refreshes the one already saved for this email and interest. */
+  saveSignup(row: SignupRow): Promise<SavedSignup>
+  /** Records one attempt to add a signup to MailerLite: `error` null means it worked. */
+  recordSignupSync(id: string, attempts: number, error: string | null): Promise<void>
+}
+
+/** A row for `public.signups` */
+export interface SignupRow {
+  email: string
+  interest: string
+  page: string
+  source: string | null
+  medium: string | null
+  campaign: string | null
+  test: boolean
+}
+
+export interface SavedSignup {
+  id: string
+  /** Already in MailerLite from an earlier signup */
+  synced: boolean
+  attempts: number
 }
 
 export interface StoreConfig {
@@ -39,14 +61,54 @@ export function createSupabaseStore(url: string, secretKey: string): Store {
       if (error) throw new Error(`insert_events: ${error.message}`)
       return Number(data ?? 0)
     },
+    async saveSignup(row) {
+      const { data, error } = await client
+        .from('signups')
+        .upsert(row, { onConflict: 'email,interest' })
+        .select('id,synced_at,sync_attempts')
+        .single()
+      if (error) throw new Error(`signups: ${error.message}`)
+      return { id: data.id, synced: data.synced_at !== null, attempts: data.sync_attempts }
+    },
+    async recordSignupSync(id, attempts, syncError) {
+      const update = syncError === null
+        ? { synced_at: new Date().toISOString(), sync_attempts: attempts, sync_error: null }
+        : { sync_attempts: attempts, sync_error: syncError.slice(0, 500) }
+      const { error } = await client.from('signups').update(update).eq('id', id)
+      if (error) throw new Error(`signups: ${error.message}`)
+    },
   }
 }
 
-export function createMemoryStore(books: CatalogBook[] = snapshot.books as CatalogBook[]): Store & { events: EventRow[] } {
+export interface MemorySignup extends SignupRow {
+  id: string
+  syncedAt: string | null
+  attempts: number
+  error: string | null
+}
+
+export function createMemoryStore(
+  books: CatalogBook[] = snapshot.books as CatalogBook[],
+): Store & { events: EventRow[]; signups: MemorySignup[] } {
   const events: EventRow[] = []
+  const signups: MemorySignup[] = []
   return {
     kind: 'memory',
     events,
+    signups,
+    async saveSignup(row) {
+      let saved = signups.find((x) => x.email === row.email && x.interest === row.interest)
+      if (saved) Object.assign(saved, row)
+      else signups.push((saved = { ...row, id: crypto.randomUUID(), syncedAt: null, attempts: 0, error: null }))
+      return { id: saved.id, synced: saved.syncedAt !== null, attempts: saved.attempts }
+    },
+    async recordSignupSync(id, attempts, error) {
+      const saved = signups.find((x) => x.id === id)
+      if (!saved) return
+      saved.attempts = attempts
+      saved.error = error
+      if (error === null) saved.syncedAt = new Date().toISOString()
+    },
     async loadCatalog() {
       return structuredClone(books)
     },

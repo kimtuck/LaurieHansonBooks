@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ageLabel,
   currentPriceCents,
   expectedLabel,
   formatCents,
   isPreorder,
+  paragraphs,
   pickPrintEdition,
   toCatalogBooks,
   type BookRow,
@@ -19,6 +21,12 @@ const edition = (overrides: Partial<EditionRow>): EditionRow => ({
   price_cents: 500,
   preorder_price_cents: null,
   list_price_cents: 1395,
+  isbn: null,
+  binding: null,
+  publisher: null,
+  published_year: null,
+  dimensions: null,
+  retail_links: null,
   ...overrides,
 })
 
@@ -29,11 +37,15 @@ const row = (overrides: Partial<BookRow>): BookRow => ({
   age_to: 5,
   stage_label: 'read aloud',
   blurb: 'Blurb',
+  description: null,
+  story_type: null,
   award: null,
   illustrator: null,
   page_count: null,
   sort_order: 0,
   expected_release: null,
+  seo_title: null,
+  seo_description: null,
   editions: [edition({})],
   ...overrides,
 })
@@ -91,6 +103,38 @@ describe('toCatalogBooks', () => {
   })
 })
 
+describe('retail links', () => {
+  const link = (seller: string, sort_order = 0) => ({ seller, label: seller, url: `https://example.com/${seller}`, sort_order })
+
+  it('gathers links from every edition, in display order, with the edition they belong to', () => {
+    const [book] = toCatalogBooks([
+      row({
+        editions: [
+          edition({ id: 'print', retail_links: [link('library', 20), link('amazon', 10)] }),
+          edition({ id: 'ebook', format: 'ebook', retail_links: [link('kindle', 15)] }),
+        ],
+      }),
+    ])
+    expect(book!.links.map((l) => [l.seller, l.editionId])).toEqual([['amazon', 'print'], ['kindle', 'ebook'], ['library', 'print']])
+  })
+
+  it('leaves out the links of a retired edition', () => {
+    const [book] = toCatalogBooks([row({ editions: [edition({ availability: 'retired', retail_links: [link('amazon')] })] })])
+    expect(book!.links).toEqual([])
+  })
+})
+
+describe('labels and text', () => {
+  it('says the age and the way it is read', () => {
+    expect(ageLabel(toCatalogBooks([row({})])[0]!)).toBe('Ages 2–5: read aloud')
+  })
+
+  it('splits the description into paragraphs, or falls back to the blurb', () => {
+    expect(paragraphs(toCatalogBooks([row({ description: 'One.\n\n  Two.\n \nThree.' })])[0]!)).toEqual(['One.', 'Two.', 'Three.'])
+    expect(paragraphs(toCatalogBooks([row({})])[0]!)).toEqual(['Blurb'])
+  })
+})
+
 describe('snapshot', () => {
   it('holds the three books with their prices', () => {
     const books = snapshotBooks()
@@ -103,7 +147,13 @@ describe('snapshot', () => {
 })
 
 describe('loadCatalog', () => {
-  const failing = (loadCatalog: Store['loadCatalog']): Store => ({ kind: 'supabase', loadCatalog, insertEvents: async () => 0 })
+  const failing = (loadCatalog: Store['loadCatalog']): Store => ({
+    kind: 'supabase',
+    loadCatalog,
+    insertEvents: async () => 0,
+    saveSignup: async () => ({ id: 'x', synced: false, attempts: 0 }),
+    recordSignupSync: async () => {},
+  })
 
   it('uses the database when it answers', async () => {
     const store = createMemoryStore(toCatalogBooks([row({})]))

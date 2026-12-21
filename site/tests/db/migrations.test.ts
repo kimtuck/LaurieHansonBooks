@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PGlite } from '@electric-sql/pglite'
-import { toCatalogBooks, type BookRow } from '#shared/catalog'
+import { toCatalogBooks } from '#shared/catalog'
 import { snapshotBooks } from '../../server/utils/catalog'
 import type { EventRow } from '../../server/utils/events'
-import { asRole, freshDatabase, migrationFiles } from './setup'
+import { asRole, catalogRows, freshDatabase, migrationFiles } from './setup'
 
-const TABLES = ['books', 'editions', 'shipping_rule', 'settings', 'staff', 'events']
+const TABLES = ['books', 'editions', 'retail_links', 'shipping_rule', 'settings', 'staff', 'events', 'signups']
 
 let db: PGlite
 beforeAll(async () => {
@@ -14,19 +14,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await db?.close()
 })
-
-/** The same shape PostgREST returns for BOOK_SELECT: each book with its editions embedded. */
-async function catalogRows(): Promise<BookRow[]> {
-  const { rows } = await db.query<BookRow>(`
-    select b.slug, b.title, b.age_from, b.age_to, b.stage_label, b.blurb, b.award, b.illustrator, b.page_count,
-           b.sort_order, to_char(b.expected_release, 'YYYY-MM-DD') as expected_release,
-           coalesce((select json_agg(json_build_object(
-             'id', e.id, 'format', e.format, 'availability', e.availability, 'price_cents', e.price_cents,
-             'preorder_price_cents', e.preorder_price_cents, 'list_price_cents', e.list_price_cents))
-             from public.editions e where e.book_id = b.id), '[]'::json) as editions
-    from public.books b`)
-  return rows
-}
 
 const eventRow = (id: string, overrides: Partial<EventRow> = {}): EventRow => ({
   id,
@@ -64,7 +51,7 @@ describe('migrations', () => {
   })
 
   it('produce exactly the catalog in the committed snapshot', async () => {
-    expect(toCatalogBooks(await catalogRows())).toEqual(snapshotBooks())
+    expect(toCatalogBooks(await catalogRows(db))).toEqual(snapshotBooks())
   })
 
   it('set today’s shipping charge and the confirmed limits', async () => {
@@ -93,6 +80,28 @@ describe('data rules', () => {
     await db.exec(`begin; update public.editions set list_price_cents = list_price_cents where format = 'hardcover'; commit;`)
     const after = await db.query<{ updated_at: Date }>(`select updated_at from public.editions where format = 'hardcover'`)
     expect(after.rows[0]!.updated_at.getTime()).toBeGreaterThanOrEqual(before.rows[0]!.updated_at.getTime())
+  })
+})
+
+describe('signups', () => {
+  const insert = (email: string, interest = 'newsletter') =>
+    db.query(`insert into public.signups (email, interest, page) values ($1, $2, '/') on conflict (email, interest) do update set page = excluded.page returning id`, [email, interest])
+
+  it('keeps one row per address and interest', async () => {
+    const first = await insert('reader@example.com')
+    const again = await insert('reader@example.com')
+    await insert('reader@example.com', 'cara-nose-it-all')
+    expect(again.rows).toEqual(first.rows)
+    const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from public.signups where email = 'reader@example.com'`)
+    expect(rows[0]!.n).toBe(2)
+  })
+
+  it.each([
+    ['an address that is not lowercased', 'Reader@Example.com'],
+    ['an address with spaces around it', ' reader@example.com'],
+    ['something that is not an address', 'not-an-address'],
+  ])('refuses %s', async (_label, email) => {
+    await expect(insert(email)).rejects.toThrow()
   })
 })
 

@@ -3,7 +3,6 @@ import { ageRange, currentPriceCents, expectedLabel, formatCents, isPreorder } f
 import { testimonials } from '~/data/testimonials'
 
 const { books, orderingPaused } = await useCatalog()
-const bookTitle = (slug?: string) => books.value.find((book) => book.slug === slug)?.title
 
 const title = 'Laurie Hanson Books | Signed golden retriever stories for children and teens'
 const description =
@@ -19,7 +18,7 @@ const steps = [
 
 <template>
   <div>
-    <p v-if="orderingPaused" class="wrap paused" role="status">Ordering is briefly unavailable. Please try again in a few minutes.</p>
+    <OrderingPaused v-if="orderingPaused" />
     <div class="wrap hero">
       <div class="intro">
         <p class="hand">Golden retriever stories, signed by the author</p>
@@ -92,8 +91,17 @@ const steps = [
         <h2>What families say</h2>
         <p class="sub">Kind words from people who gave Laurie's books as gifts.</p>
       </div>
-      <div class="three">
-        <blockquote v-for="quote in testimonials" :key="quote.by" class="card"><p>{{ quote.text }}</p><cite>{{ quote.by }}</cite><small v-if="bookTitle(quote.book)">on <i>{{ bookTitle(quote.book) }}</i></small></blockquote>
+      <TestimonialCards :quotes="testimonials" :books="books" />
+    </section>
+
+    <section class="tinted" aria-labelledby="news-title">
+      <div class="wrap news">
+        <div>
+          <p class="hand">Be the first to know</p>
+          <h2 id="news-title">News from Laurie</h2>
+          <p>First word when <i>Cara Nose It All</i> is out, and the occasional note from Laurie about new books.</p>
+        </div>
+        <SignupForm interest="newsletter" />
       </div>
     </section>
 
@@ -110,7 +118,6 @@ const steps = [
 </template>
 
 <style scoped>
-.paused { margin-top: 4px; padding: 12px 18px; border-radius: 12px; background: #fff3d6; font-weight: 700; text-align: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hand { font: 500 29px/1.3 var(--hand); color: var(--amber); margin: 0; }
 .hero { display: grid; grid-template: 'intro note' auto 'shelf shelf' auto 'ctas ctas' auto / minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 40px; align-items: end; padding-top: 6px; }
@@ -148,14 +155,15 @@ h1 { font-size: 48px; margin-bottom: 0.3em; }
 .card p { margin: 0; }
 .steps { counter-reset: step; }
 .steps .card::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 12px; border-radius: 50%; background: var(--amber); color: #fff; font: 700 21px var(--serif); }
-blockquote::before { content: '“'; display: block; height: 34px; font: 700 70px/1 var(--serif); color: var(--amber-light); }
-cite { display: block; margin-top: 12px; font: 500 25px var(--hand); color: var(--amber); }
 
+.news { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 60px; align-items: center; }
+.news h2 { margin-bottom: 0.3em; }
+.news p { margin: 0; }
 .meet { display: grid; grid-template-columns: 360px 1fr; gap: 60px; align-items: center; padding-top: 10px; }
 .meet img { width: 100%; height: auto; border-radius: 200px 200px 18px 18px; }
 
 @media (max-width: 900px) {
-  .three, .meet { grid-template-columns: 1fr; }
+  .three, .meet, .news { grid-template-columns: 1fr; }
   .hero { display: block; }
   .ctas { margin-bottom: 24px; }
   .note { max-width: 420px; margin: 0 auto 34px; transform: none; }

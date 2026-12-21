@@ -6,7 +6,8 @@ import { COVER_ART, coverLabel, placeholderCover } from '~/utils/cover'
  * Covers are SVG so their lettering scales with the cover at every size. Books without cover art get a placeholder
  * with their own title, and bands that follow their availability (coming soon, pre-order).
  */
-const props = defineProps<{ book: CatalogBook }>()
+/** `decorative`: the title is already written beside the cover, so screen readers skip it */
+const props = defineProps<{ book: CatalogBook; decorative?: boolean }>()
 const label = computed(() => coverLabel(props.book))
 const art = computed(() => COVER_ART[props.book.slug])
 const placeholder = computed(() => placeholderCover(props.book))
@@ -19,7 +20,13 @@ const lineY = (i: number) => {
 </script>
 
 <template>
-  <svg class="cover" viewBox="0 0 300 400" role="img" :aria-label="label">
+  <svg
+    class="cover"
+    viewBox="0 0 300 400"
+    :role="decorative ? undefined : 'img'"
+    :aria-label="decorative ? undefined : label"
+    :aria-hidden="decorative ? 'true' : undefined"
+  >
     <template v-if="art === 'inside-art'">
       <image href="/images/good-girl-karma-art.webp" width="300" height="400" />
       <text x="150" y="46" font-size="33" fill="#7b3f12">Good Girl, Karma</text>
