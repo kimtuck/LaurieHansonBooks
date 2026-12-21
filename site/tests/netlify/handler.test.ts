@@ -80,7 +80,10 @@ describe('with the database answering', () => {
   })
 
   it('shares one cached page between tagged and untagged links', () => {
-    expect(r['/?utm_source=newsletter&fbclid=abc']!.headers['netlify-vary']).toBe('query=_lhb')
+    const tagged = r['/?utm_source=newsletter&fbclid=abc']!
+    expect(tagged.headers['netlify-vary']).toBe('query=_lhb')
+    // The shared copy must not carry one visitor's tags to the next
+    expect(tagged.body.includes('fbclid')).toBe(false)
   })
 
   it('never caches errors', () => {
