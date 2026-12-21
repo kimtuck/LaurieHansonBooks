@@ -93,6 +93,8 @@ A second provider such as Stripe isn't needed at launch. It would add another ac
 
 **Done when:** the front page runs from the database on a preview address, and a visit to it appears in the event log.
 
+**Status, 2026-12-21: done.** On `design--lauriehansonbookssite.netlify.app` the front page reads the catalog from the test database, is cached for a day (tagged links share the copy), and a visit was saved in the event log. Still open: the branch rule on `release` (step 3 below). The owner moved the operations repository (step 4) to after stage 2. Until then nothing keeps the databases awake: a project unused for a week is paused, and is restored with **Restore project** in the Supabase dashboard. The site shows its built-in catalog meanwhile, and nothing is lost.
+
 **Status, 2026-12-20:** the code is done and tested locally (types, unit, database, Netlify headers and browser tests). It waits on the owner's setup:
 1. Create the second Netlify project (base `site`, production branch `release`, branch deploy `Design`).
 2. Create the two Supabase projects in the chosen region, apply the migrations (`supabase db push`), and enter the keys in Netlify. Step by step in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
