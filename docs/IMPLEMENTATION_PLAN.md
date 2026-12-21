@@ -93,6 +93,14 @@ A second provider such as Stripe isn't needed at launch. It would add another ac
 
 **Done when:** the front page runs from the database on a preview address, and a visit to it appears in the event log.
 
+**Status, 2026-12-20:** the code is done and tested locally (types, unit, database, Netlify headers and browser tests). It waits on the owner's setup:
+1. Create the second Netlify project (base `site`, production branch `release`, branch deploy `Design`).
+2. Create the two Supabase projects in the chosen region, apply the migrations (`supabase db push`), and enter the keys in Netlify. Step by step in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
+3. Turn on the branch rule on `release` that requires the two "Site checks" jobs.
+4. Create the operations repository from `ops/`.
+
+Then confirm the *Confirm* items in the technical design on the first preview.
+
 ### Stage 2: Book pages and content
 
 - Three book pages, the books list with comparison and "who is this for?" (BK-01 to BK-05, CHO-01 to CHO-03)

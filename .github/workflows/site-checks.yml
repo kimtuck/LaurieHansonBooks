@@ -1,0 +1,81 @@
+# Checks for the new site in site/ (TECHNICAL_DESIGN §9). A branch rule on `release` requires both jobs to pass,
+# so failing code can't be published. Nothing here deploys: Netlify builds from the branches itself.
+name: Site checks
+
+on:
+  pull_request:
+    branches: [Design, release]
+  push:
+    branches: [Design, release]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: site
+
+jobs:
+  site:
+    name: Site (types, Storybook, unit, database, Netlify headers, browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Storybook builds
+        run: npm run build-storybook
+      - name: Unit, database (PGlite) and Netlify header tests
+        run: npx vitest run --project unit --project db --project netlify
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: site/playwright-report
+          retention-days: 7
+
+  supabase:
+    name: Supabase (migrations, lock-down)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start Supabase and apply every migration from scratch
+        run: supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor
+      - name: Lock-down test, through Supabase's own web address
+        run: |
+          eval "$(supabase status -o env)"
+          LOCKDOWN_REQUIRED=1 LOCKDOWN_SUPABASE_URL="$API_URL" LOCKDOWN_PUBLIC_KEY="$ANON_KEY" LOCKDOWN_SECRET_KEY="$SERVICE_ROLE_KEY" \
+            npx vitest run --project lockdown
+      - name: Database types, for comparison when they are adopted (stage 3)
+        if: always()
+        run: supabase gen types typescript --local > database.types.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: database-types
+          path: site/database.types.ts
+          retention-days: 7

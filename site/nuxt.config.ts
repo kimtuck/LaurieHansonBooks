@@ -1,3 +1,9 @@
+import { CACHE_VARY, NO_STORE } from './shared/cache'
+
+/** Pages produced by the server and kept in Netlify's cache for up to a day; a purge refreshes them sooner (TECHNICAL_DESIGN §3). */
+const cached = { isr: 86400, headers: { 'Netlify-Vary': CACHE_VARY } } as const
+const neverCached = { headers: { 'cache-control': NO_STORE, 'netlify-cdn-cache-control': NO_STORE } } as const
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   telemetry: false,
@@ -13,12 +19,46 @@ export default defineNuxtConfig({
       link: [{ rel: 'icon', href: '/favicon.ico' }],
     },
   },
-  nitro: {
-    prerender: {
-      // The page links to planned pages that don't exist yet, so list finished routes here
-      // instead of crawling. Switch crawlLinks on once the rest of the site map is built.
-      crawlLinks: false,
-      routes: ['/'],
+  /**
+   * Set with NUXT_* environment variables (see .env.example). Only `public` reaches the browser:
+   * the site's address and, from stage 3, the PayPal client ID.
+   */
+  runtimeConfig: {
+    /** 'supabase' or 'memory'. Empty: Supabase when configured, otherwise memory on a developer's machine. */
+    dataStore: '',
+    supabaseUrl: '',
+    supabaseSecretKey: '',
+    /** 'local', 'test' or 'live'. Events from anything but live are marked as test. */
+    siteEnv: 'local',
+    public: {
+      siteUrl: '',
+      /** Becomes true at launch (LCH). Until then search engines are told to stay out. */
+      siteIndexable: false,
+    },
+  },
+  routeRules: {
+    '/': cached,
+    '/books': cached,
+    '/books/**': cached,
+    '/about': cached,
+    '/signed-copies': cached,
+    '/libraries-and-schools': cached,
+    '/shipping-returns': cached,
+    '/privacy': cached,
+    '/contact': cached,
+    '/cart': cached,
+    '/checkout': { ssr: false, ...neverCached },
+    '/order/**': { ssr: false, ...neverCached },
+    '/admin/**': { ssr: false, headers: { ...neverCached.headers, 'x-robots-tag': 'noindex' } },
+    '/api/**': neverCached,
+  },
+  typescript: {
+    tsConfig: { compilerOptions: { resolveJsonModule: true } },
+  },
+  hooks: {
+    // Storybook loads this configuration too; leave analytics out there, since it has no /api/events to send to
+    'app:resolve'(app) {
+      if (process.env.STORYBOOK === 'true') app.plugins = app.plugins.filter((p) => !p.src.includes('analytics.client'))
     },
   },
 })

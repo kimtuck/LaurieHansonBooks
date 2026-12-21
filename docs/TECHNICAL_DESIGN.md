@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Draft, reviewed by an architect; ready for stage 1 |
+| **Status** | Reviewed by an architect; stage 1 built (code in `site/`) |
 | **Date** | 2026-12-20 |
 | **For** | Whoever builds the site |
-| **Related** | [Implementation plan](IMPLEMENTATION_PLAN.md) (order of work), [analytics](ANALYTICS.md), [PRD](PRD.md) (requirements) |
+| **Related** | [Implementation plan](IMPLEMENTATION_PLAN.md) (order of work), [analytics](ANALYTICS.md), [PRD](PRD.md) (requirements), [Supabase setup](SUPABASE_SETUP.md) (for the owner) |
 
 How the pieces fit together, and the decisions a developer would otherwise have to guess. Items marked *Confirm* rest on documentation or code reading and must be checked once, early in stage 1.
 
@@ -21,7 +21,7 @@ How the pieces fit together, and the decisions a developer would otherwise have 
 - **The new site is a second Netlify project**, with base folder `site/`. The existing project keeps serving the old site from `master` and isn't touched. At launch the domain moves to the new project; moving it back is the rollback.
 - **Branches:** work on a branch, open a pull request into `Design`, and check the preview. Publish by merging `Design` into `release` **through a pull request**; a branch rule on `release` refuses direct pushes. Each publish costs credits, so group changes.
 - Set `Design` as a branch deploy, so it has its own fixed address (`design--<site>.netlify.app`) and pull requests into it get previews. PayPal's sandbox notifications are sent to that fixed address, because preview addresses change. *Confirm that previews don't use credits on this plan.*
-- Until launch, the new project's live address is hidden from search engines and can't take real payments.
+- Until launch, the new project's live address is hidden from search engines (an `X-Robots-Tag: noindex` header and a closed `robots.txt`, until `NUXT_PUBLIC_SITE_INDEXABLE=true`) and can't take real payments. `NUXT_SITE_ENV` stays `test` on every Netlify context until launch, so all events are marked as test.
 - Both Netlify projects probably share one monthly allowance, so avoid needless merges to `master`.
 - **Regions:** create both Supabase projects in **us-east-2 (Ohio)**, next to Netlify's default server region. *Confirm the Netlify region on the account first.* A database's region can't be changed later without moving it.
 - **Windows:** add `.gitattributes` so `*.sql` and `*.sh` files keep Unix line endings. If Docker misbehaves, point `site/.env` at the test project for a while.
@@ -42,11 +42,11 @@ How the pieces fit together, and the decisions a developer would otherwise have 
 | `record_capture` | Locks the order, checks amount and currency against the stored total, saves the payment once per capture ID, marks the order paid only if it was pending, creates shipments and adds the emails to `email_outbox`. Reports whether this call made the change |
 | `insert_events` | Saves a batch of analytics events |
 
-Keep these functions few and test them directly. Every function in the public schema is reachable through Supabase's own web address, so each one runs with the caller's rights (`SECURITY INVOKER`) and has `execute` revoked from the `anon` and `authenticated` roles.
+Keep these functions few and test them directly. Every function in the public schema is reachable through Supabase's own web address, so each one runs with the caller's rights (`SECURITY INVOKER`). **Every migration that creates a function revokes `execute` from `public`, `anon` and `authenticated` itself.** Postgres lets everyone run new functions by default, and that can't be undone for one schema only (found by the database tests in stage 1). A test fails if any function in `public` can be run with the public key.
 
 Don't connect with a direct Postgres driver: the connection pooler's limits, serverless connection handling and Supabase's IPv6-only direct address aren't worth it at this size.
 
-**Types:** `supabase gen types typescript --local > server/types/database.ts`, checked in; the automated tests fail if it is out of date.
+**Types:** in stage 1 the few row shapes are written by hand in `shared/catalog.ts` and `server/utils/events.ts`, and checked against a real Supabase by the lock-down test. Generated types (`supabase gen types`) are adopted in stage 3, when the data model grows. CI already produces them on every run, for comparison.
 
 **Database changes** are SQL migration files in `site/supabase/migrations`, applied with the Supabase command-line tool. Never edit tables by hand in the dashboard.
 
@@ -66,11 +66,11 @@ Nitro's Netlify preset turns the `routeRules` below into Netlify cache headers. 
 | `/admin/**` | `ssr: false`, `no-store`, `noindex` | In the browser; never cached |
 | `/api/**` | `no-store` | Never cached |
 
-- **Tags and purge:** each cached page sets `Netlify-Cache-Tag` (`books`, or the book's own address) while it is being produced, so that both the HTML and the matching `_payload.json` carry it. Page changes inside the site load `_payload.json`, never an uncached `/api/books`. Saving a price, shipping charge or availability calls `purgeCache({ tags })` from `@netlify/functions` after the database save. A failed purge is reported to Sentry but doesn't undo the save. *Confirm the purge needs no separate token.*
+- **Tags and purge:** each cached page sets `Netlify-Cache-Tag` (`books`, or the book's own address) while it is being produced, so that both the HTML and the matching `_payload.json` carry it. Page changes inside the site load `_payload.json`, never an uncached `/api/books`. Saving a price, shipping charge or availability calls `purgeCache({ tags })` from `@netlify/functions` after the database save. A failed purge is reported to Sentry but doesn't undo the save. *Confirm the purge needs no separate token (stage 4, when the first save exists).* Checked in stage 1: the HTML and `_payload.json` carry the same tag and cache header.
 - **Backstop:** if a purge ever fails, a page is at most a day old. Checkout always reprices, so an old price is never charged.
 - **The database is slow or paused while the cache is empty.** This happens after every release and every purge. The catalog loader waits at most about 3 seconds for Supabase. If that fails, it draws the page from a copy of the catalog built into the release, says that ordering is briefly unavailable, and asks Netlify to keep that page for only 60 seconds.
-- **Errors are never cached:** every error response sets `Netlify-CDN-Cache-Control: no-store`. *Confirm whether Netlify would otherwise keep a 500 under the year-long header.*
-- **Tagged links:** Netlify treats each different web address ending as a different page, so every tagged or ad-click link would skip the cache. Cached pages send `Netlify-Vary` so that query strings are ignored. The browser reads the tags, then removes them from the address bar. *Confirm the exact header value.*
+- **Errors are never cached:** every error response sets `Netlify-CDN-Cache-Control: no-store` (`server/plugins/headers.ts`), so the question of whether Netlify would keep a 500 never arises. Our headers override the preset's; a test calls the built Netlify function to check this.
+- **Tagged links:** Netlify treats each different web address ending as a different page, so every tagged or ad-click link would skip the cache. Cached pages send `Netlify-Vary: query=_lhb`: only that never-used parameter counts, so every other one is ignored. Netlify's documentation disagrees on the default, and this works either way. The browser reads the tags, then removes them from the address bar. *Confirm on the first preview that a tagged link is served from the cache (`Cache-Status`).*
 - **Cookies never on cached pages.** Staff sign-in cookies are set only by `/api/admin/*` routes.
 
 ## 4. Data model
@@ -170,12 +170,12 @@ Supabase Auth with an authenticator app, run entirely **on the server** with `@s
 Columns: ID, time, name, schema version, visit ID, page, book, edition, pre-order flag, quantity, value in cents, destination, device type, source / medium / campaign, first source / medium / campaign, test flag, and a small `props` field for extras that a new event may need, so it doesn't require a migration.
 
 - **Visit ID:** a random UUID made in the browser. The 30-minute rule is one small, tested function, because every past number depends on it.
-- **Sending:** the browser collects a page's events and sends them in one request (`sendBeacon`, or `fetch` with `keepalive`), also when the page is hidden.
+- **Sending:** the browser collects a page's events for a second and sends them in one request (`fetch` with `keepalive`). When the page is hidden or closed, it sends them at once with `sendBeacon`, as plain text, the one type every browser accepts for beacons.
 - A book page logs both `page_view` and `book_view`. Reloads log again. That is fine, because **reports count distinct visits**. Only an event resent with the same ID is dropped.
 - Log the first page load and every in-site page change, once each.
 - Source, medium and campaign are separate columns. Without tags, source is the referring website and medium is `referral` or `search`.
 - **Protecting the allowance:** running out of Netlify credits takes the whole site offline, so abuse of `/api/events` matters more than its normal volume. The route refuses requests from other sites (`Origin`, `Sec-Fetch-Site`), bodies over about 8 KB, and anything that fails a schema check (valibot or zod). It skips bots using the `isbot` package. A Netlify usage alert warns early; moving to the $9 plan is the agreed quick fix. *Confirm whether the free plan includes Netlify's rate limiting; if so, add a rule for this route.* Nothing about the IP address is saved.
-- **Our own devices:** opening a private link sets a browser flag that marks events as test. Signing in as staff sets it too.
+- **Our own devices:** opening any page with `?lhb-device=ours` sets a browser flag that marks events as test; `?lhb-device=reset` clears it. Signing in as staff will set it too (stage 4).
 - **Opt-out:** a switch on the privacy page sets a browser flag that stops collection.
 - **Signups:** `signup` is logged when the form is sent. Confirmed totals come from MailerLite, and the report shows both.
 
@@ -199,14 +199,16 @@ Columns: ID, time, name, schema version, visit ID, page, book, edition, pre-orde
 
 | What | How |
 |---|---|
-| Calculations, server code, the database functions | Vitest, against the local Supabase |
-| Journeys through the site | Playwright, against a `nuxt build` using the Node server preset, with the fake PayPal |
+| Calculations and server code | Vitest |
+| Migrations, data rules, the database functions, lock-down by role | Vitest against **PGlite** (Postgres in WebAssembly) with the real migrations, so no Docker is needed. It recreates the parts of a new Supabase project the migrations rely on |
+| Cache headers as Netlify will send them | Vitest builds with the Netlify preset and calls the generated function |
+| Journeys through the site | Playwright, against a `nuxt build` using the Node server preset, with the in-memory store (and the fake PayPal from stage 3). A second server with an unreachable database checks the fallback |
 | PayPal notifications | Recorded sandbox notifications replayed against the local database: approved, completed, pending, duplicate and out of order |
-| Database lock-down | With the public key, every table returns nothing or is refused, and every database function is refused |
+| Database lock-down | Against a real local Supabase in CI: with the public key, every table returns nothing or is refused, and every database function is refused. The same test can be pointed at the test or live project |
 | After each preview deploy | A short check that HTML and `_payload.json` carry `Netlify-Cache-Tag`, a second request comes from the cache (`Cache-Status`), and `/api` and `/admin` are `no-store` |
 | Before each release | One real sandbox purchase, by hand; too unreliable to automate |
 
-GitHub Actions runs the automated tests, with a local Supabase, on every pull request. A branch rule stops merging into `release` when they fail, and Netlify publishes only that branch, so failing code can't go live.
+GitHub Actions runs the automated tests (`.github/workflows/site-checks.yml`), with a local Supabase, on every pull request. A branch rule stops merging into `release` when they fail, and Netlify publishes only that branch, so failing code can't go live.
 
 ## 10. Hard to change after stage 1
 
