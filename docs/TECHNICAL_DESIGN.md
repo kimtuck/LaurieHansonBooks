@@ -20,7 +20,7 @@ How the pieces fit together, and the decisions a developer would otherwise have 
 
 - **The new site is a second Netlify project**, with base folder `site/`. The existing project keeps serving the old site from `master` and isn't touched. At launch the domain moves to the new project; moving it back is the rollback.
 - **Branches:** work on a branch, open a pull request into `Design`, and check the preview. Publish by merging `Design` into `release` **through a pull request**; a branch rule on `release` refuses direct pushes. Each publish costs credits, so group changes.
-- Set `Design` as a branch deploy, so it has its own fixed address (`design--<site>.netlify.app`) and pull requests into it get previews. PayPal's sandbox notifications are sent to that fixed address, because preview addresses change. *Confirm that previews don't use credits on this plan.*
+- Set `Design` as a branch deploy, so it has its own fixed address (`design--<site>.netlify.app`) and pull requests into it get previews. PayPal's sandbox notifications are sent to that fixed address, because preview addresses change. Checked 2026-12-21 in Netlify's pricing: deploy previews and branch deploys use no credits, but **each production deploy uses 15 of the Free plan's 300 a month**. So work is collected on `Design` and merged to `release` in batches, not after every change.
 - Until launch, the new project's live address is hidden from search engines (an `X-Robots-Tag: noindex` header and a closed `robots.txt`, until `NUXT_PUBLIC_SITE_INDEXABLE=true`) and can't take real payments. `NUXT_SITE_ENV` stays `test` on every Netlify context until launch, so all events are marked as test.
 - Both Netlify projects probably share one monthly allowance, so avoid needless merges to `master`.
 - **Regions:** create both Supabase projects in **us-east-2 (Ohio)**, next to Netlify's default server region. *Confirm the Netlify region on the account first.* A database's region can't be changed later without moving it.
@@ -174,7 +174,7 @@ Columns: ID, time, name, schema version, visit ID, page, book, edition, pre-orde
 - A book page logs both `page_view` and `book_view`. Reloads log again. That is fine, because **reports count distinct visits**. Only an event resent with the same ID is dropped.
 - Log the first page load and every in-site page change, once each.
 - Source, medium and campaign are separate columns. Without tags, source is the referring website and medium is `referral` or `search`.
-- **Protecting the allowance:** running out of Netlify credits takes the whole site offline, so abuse of `/api/events` matters more than its normal volume. The route refuses requests from other sites (`Origin`, `Sec-Fetch-Site`), bodies over about 8 KB, and anything that fails a schema check (valibot or zod). It skips bots using the `isbot` package. A Netlify usage alert warns early; moving to the $9 plan is the agreed quick fix. *Confirm whether the free plan includes Netlify's rate limiting; if so, add a rule for this route.* Nothing about the IP address is saved.
+- **Protecting the allowance:** running out of Netlify credits takes the whole site offline, so abuse of `/api/events` matters more than its normal volume. The route refuses requests from other sites (`Origin`, `Sec-Fetch-Site`), bodies over about 8 KB, and anything that fails a schema check (valibot or zod). It skips bots using the `isbot` package. A Netlify usage alert warns early; moving to the $9 plan is the agreed quick fix. Checked 2026-12-21: the Free plan allows two code-based rate-limit rules per project, set in a function's own `config` (not in `netlify.toml`). Nuxt's server is one function, so the rule for this route is added in stage 2 and tested on a preview. Netlify emails at 50%, 75% and 100% of the month's credits; whether the Free plan gets those emails is unconfirmed, so the owner checks **Usage & billing** now and then. Nothing about the IP address is saved.
 - **Our own devices:** opening any page with `?lhb-device=ours` sets a browser flag that marks events as test; `?lhb-device=reset` clears it. Signing in as staff will set it too (stage 4).
 - **Opt-out:** a switch on the privacy page sets a browser flag that stops collection.
 - **Signups:** `signup` is logged when the form is sent. Confirmed totals come from MailerLite, and the report shows both.
@@ -183,7 +183,7 @@ Columns: ID, time, name, schema version, visit ID, page, book, edition, pre-orde
 
 | Job | When | Where |
 |---|---|---|
-| Keep both databases awake | Daily, **from stage 1** | Private operations repository |
+| Keep both databases awake | Daily, from when the operations repository exists (after stage 2, by the owner's choice). Until then a paused project is restored by hand in the Supabase dashboard; the site serves its built-in catalog meanwhile | Private operations repository |
 | Encrypted database backup | Nightly, from stage 1 for test and from launch for live | Same |
 | Check pending payments, retry emails, add waiting signups to MailerLite (fewer than 5 attempts), reduce events older than 25 months | Every 15 minutes | Netlify scheduled function |
 | Test visit, to confirm events are saved | Daily, from launch | Operations repository |
