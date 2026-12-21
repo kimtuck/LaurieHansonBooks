@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt'
 import BuyPanel from '~/components/BuyPanel.vue'
-import { cara, karma, treasure } from './books'
+import { cara, karma, treasure, treasureWithLibrary, unknownBook } from './books'
 
 /**
  * Every way to buy one book, with the signed copy first (BK-02). The button stays switched off until the cart arrives
@@ -23,8 +23,14 @@ export const WithAmazon: Story = {}
 /** No other sellers yet, so that part is left out. */
 export const SignedCopyOnly: Story = { args: { book: karma } }
 
-/** Pre-order: the pre-order price, the list price and the expected month. */
+/** Several sellers: each is its own link, in display order (CH-06). */
+export const SeveralSellers: Story = { args: { book: treasureWithLibrary } }
+
+/** Pre-order: the pre-order price, the list price, the expected month, and the note about the e-book (NEW-06). */
 export const PreOrder: Story = { args: { book: cara } }
+
+/** A book with no extra notes and no other sellers: just the signed copy. */
+export const NewBook: Story = { args: { book: unknownBook } }
 
 /** Before pre-orders open: no price and no button. */
 export const ComingSoon: Story = {

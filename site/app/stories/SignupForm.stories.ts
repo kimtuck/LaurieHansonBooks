@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook-vue/nuxt'
+import { expect, userEvent, within } from 'storybook/test'
 import SignupForm from '~/components/SignupForm.vue'
 
 /**
@@ -23,3 +24,14 @@ export const Newsletter: Story = {}
 export const BookNotify: Story = { args: { interest: 'cara-nose-it-all', book: 'cara-nose-it-all', buttonLabel: 'Email me' } }
 
 export const Phone: Story = { globals: { viewport: { value: 'phone' } } }
+
+/** A mistyped address is pointed out next to the field, and nothing is sent. */
+export const MistypedAddress: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.type(canvas.getByLabelText('Your email address'), 'reader-at-example.com')
+    await userEvent.click(canvas.getByRole('button', { name: 'Sign up' }))
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('Please enter a whole email address')
+    await expect(canvas.getByLabelText('Your email address')).toHaveAttribute('aria-invalid', 'true')
+  },
+}

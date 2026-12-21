@@ -4,7 +4,7 @@ import { cara, caraReleased, karma, treasure, unknownBook } from './books'
 
 /**
  * A book's cover, drawn as SVG so its lettering scales. Books with cover art show it. Any other book gets a placeholder
- * with its own title, and bands that follow its availability.
+ * with its own title, and bands that follow its availability. Set `decorative` where the title is written beside it.
  */
 const meta = {
   title: 'Books/BookCover',
@@ -37,6 +37,12 @@ export const CaraReleasedWithoutCoverArt: Story = { args: { book: caraReleased }
 export const NewBookWithLongTitle: Story = {
   args: { book: { ...unknownBook, title: 'Treasure and the Extraordinarily Long Winter' } },
 }
+
+/**
+ * Beside its own title (the comparison table, the chooser, "More from Laurie") the cover is decorative: screen
+ * readers skip it rather than read the title twice. It looks the same.
+ */
+export const Decorative: Story = { args: { book: treasure, decorative: true } }
 
 /** About the size the shelf draws on a small phone: the lettering still scales. */
 export const Small: Story = {
