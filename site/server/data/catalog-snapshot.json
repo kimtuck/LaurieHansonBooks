@@ -1,0 +1,65 @@
+{
+  "note": "Used only when the database can't be reached. Refreshed from the database by scripts/snapshot-catalog.ts at each Netlify build; the committed copy matches the migrations.",
+  "books": [
+    {
+      "slug": "good-girl-karma",
+      "title": "Good Girl, Karma",
+      "ageFrom": 2,
+      "ageTo": 5,
+      "stage": "read aloud",
+      "blurb": "All the good things Karma does, told with one short phrase and one soft watercolor picture at a time. Softcover, 15 illustrated pages.",
+      "award": "AKC Family Book Award",
+      "illustrator": null,
+      "pageCount": 15,
+      "expectedRelease": null,
+      "print": {
+        "id": "6e2a9d4b-1c7f-4b0a-8d3e-2f5c7a9b0e01",
+        "format": "softcover",
+        "availability": "available",
+        "priceCents": 500,
+        "preorderPriceCents": null,
+        "listPriceCents": 1395
+      }
+    },
+    {
+      "slug": "treasures-gift",
+      "title": "Treasure's Gift",
+      "ageFrom": 5,
+      "ageTo": 8,
+      "stage": "new readers",
+      "blurb": "Annie moves to a new town just before her birthday. Can Treasure help her make a friend? Hardcover, 36 pages in seven chapters.",
+      "award": "Purple Dragonfly Award",
+      "illustrator": "Darcy Bell-Myers",
+      "pageCount": 36,
+      "expectedRelease": null,
+      "print": {
+        "id": "6e2a9d4b-1c7f-4b0a-8d3e-2f5c7a9b0e02",
+        "format": "hardcover",
+        "availability": "available",
+        "priceCents": 500,
+        "preorderPriceCents": null,
+        "listPriceCents": 1695
+      }
+    },
+    {
+      "slug": "cara-nose-it-all",
+      "title": "Cara Nose It All",
+      "ageFrom": 8,
+      "ageTo": 18,
+      "stage": "tweens & teens",
+      "blurb": "Laurie's first book for tweens and teens. Pre-order now and Laurie will sign your copy, with your message inside, when it's released.",
+      "award": null,
+      "illustrator": null,
+      "pageCount": null,
+      "expectedRelease": "2027-03-01",
+      "print": {
+        "id": "6e2a9d4b-1c7f-4b0a-8d3e-2f5c7a9b0e03",
+        "format": "softcover",
+        "availability": "preorder",
+        "priceCents": 1795,
+        "preorderPriceCents": 1595,
+        "listPriceCents": 1795
+      }
+    }
+  ]
+}

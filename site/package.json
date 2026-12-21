@@ -4,20 +4,41 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",
-    "generate": "nuxt generate",
+    "build": "node scripts/snapshot-catalog.ts && nuxt build",
+    "build:test": "nuxt build",
     "preview": "nuxt preview",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck && tsc -p tsconfig.tests.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "nuxt build && playwright test",
+    "test:lockdown": "vitest run tests/supabase",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build -o storybook-static"
   },
   "dependencies": {
     "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/nunito-sans": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.1",
+    "isbot": "^5.2.6",
     "nuxt": "^4.7.1",
+    "valibot": "^1.6.0",
     "vue": "^3.5.48",
     "vue-router": "^5.7.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.1",
+    "@storybook-vue/nuxt": "^11.0.1",
+    "@storybook/addon-a11y": "^11.0.7",
+    "@storybook/addon-docs": "^11.0.7",
+    "@types/node": "^24.19.5",
+    "storybook": "^11.0.7",
     "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.4.4"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

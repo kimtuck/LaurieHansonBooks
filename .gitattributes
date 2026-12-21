@@ -1,0 +1,5 @@
+# Keep Unix line endings where tools need them, also on Windows (TECHNICAL_DESIGN §1)
+*.sql text eol=lf
+*.sh text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf

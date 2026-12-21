@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ageRange, books, formatPrice } from '~/data/books'
+import { ageRange, currentPriceCents, expectedLabel, formatCents, isPreorder } from '#shared/catalog'
 import { testimonials } from '~/data/testimonials'
 
-const bookTitle = (slug?: string) => books.find((book) => book.slug === slug)?.title
+const { books, orderingPaused } = await useCatalog()
+const bookTitle = (slug?: string) => books.value.find((book) => book.slug === slug)?.title
 
 const title = 'Laurie Hanson Books | Signed golden retriever stories for children and teens'
 const description =
@@ -18,6 +19,7 @@ const steps = [
 
 <template>
   <div>
+    <p v-if="orderingPaused" class="wrap paused" role="status">Ordering is briefly unavailable. Please try again in a few minutes.</p>
     <div class="wrap hero">
       <div class="intro">
         <p class="hand">Golden retriever stories, signed by the author</p>
@@ -55,20 +57,20 @@ const steps = [
         <BookCover class="pic" :book="book" />
         <div>
           <p v-if="book.award" class="award">🏆 {{ book.award }}</p>
-          <p v-else-if="book.status === 'preorder'" class="award soon">Coming soon<template v-if="book.expected"> · Expected {{ book.expected }}</template></p>
+          <p v-else-if="isPreorder(book)" class="award soon">Coming soon<template v-if="book.expectedRelease"> · Expected {{ expectedLabel(book.expectedRelease) }}</template></p>
           <h3>{{ book.title }}</h3>
           <p>{{ book.blurb }}</p>
           <p v-if="book.illustrator" class="credit">Illustrated by {{ book.illustrator }}</p>
         </div>
         <div class="buy">
-          <small>{{ book.status === 'preorder' ? 'Signed copy, pre-order price' : 'Signed copy' }}</small>
-          <div v-if="book.price" class="price">{{ formatPrice(book.price) }}</div>
+          <small>{{ isPreorder(book) ? 'Signed copy, pre-order price' : 'Signed copy' }}</small>
+          <div v-if="currentPriceCents(book) !== null" class="price">{{ formatCents(currentPriceCents(book)!) }}</div>
           <div v-else class="tba">To be announced</div>
-          <small>plus shipping<template v-if="book.listPrice"> · List price {{ formatPrice(book.listPrice) }}</template></small>
-          <NuxtLink class="btn" :to="`/books/${book.slug}`" :prefetch="false" :aria-label="`${book.status === 'preorder' ? 'Pre-order' : 'Get a signed copy'}: ${book.title}`">
-            {{ book.status === 'preorder' ? 'Pre-order' : 'Get a signed copy' }}
+          <small>plus shipping<template v-if="book.print?.listPriceCents"> · List price {{ formatCents(book.print.listPriceCents) }}</template></small>
+          <NuxtLink class="btn" :to="`/books/${book.slug}`" :prefetch="false" :aria-label="`${isPreorder(book) ? 'Pre-order' : 'Get a signed copy'}: ${book.title}`">
+            {{ isPreorder(book) ? 'Pre-order' : 'Get a signed copy' }}
           </NuxtLink>
-          <NuxtLink v-if="book.status === 'preorder'" class="notify" :to="`/books/${book.slug}#notify`" :prefetch="false">Or email me when it's out</NuxtLink>
+          <NuxtLink v-if="isPreorder(book)" class="notify" :to="`/books/${book.slug}#notify`" :prefetch="false">Or email me when it's out</NuxtLink>
         </div>
       </article>
     </section>
@@ -108,6 +110,7 @@ const steps = [
 </template>
 
 <style scoped>
+.paused { margin-top: 4px; padding: 12px 18px; border-radius: 12px; background: #fff3d6; font-weight: 700; text-align: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hand { font: 500 29px/1.3 var(--hand); color: var(--amber); margin: 0; }
 .hero { display: grid; grid-template: 'intro note' auto 'shelf shelf' auto 'ctas ctas' auto / minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 40px; align-items: end; padding-top: 6px; }

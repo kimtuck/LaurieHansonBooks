@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ageRange, type Book } from '~/data/books'
+import { ageRange, type CatalogBook } from '#shared/catalog'
+import { bookColor } from '~/data/books'
 
 /**
  * Books spaced evenly along a shelf, each above its own equal-width section of the age guide
  * (so the guide is deliberately not to scale). Adding a book adds a section.
  */
-defineProps<{ books: Book[] }>()
+defineProps<{ books: CatalogBook[] }>()
 
 // Decorative spines that fill the shelf on both sides of every book: [height in px, color]
 const left: [number, string][] = [[150, '#d7b79a'], [118, '#e0b3a6'], [166, '#b4cfa8']]
@@ -32,8 +33,8 @@ const right: [number, string][] = [[132, '#c7b2d8'], [104, '#e6c98e'], [158, '#a
     <!-- Repeats the links above for mouse and touch, so it is hidden from keyboards and screen readers -->
     <div class="guide" aria-hidden="true">
       <div v-for="book in books" :key="book.slug" class="section">
-        <a class="span" :href="`#${book.slug}`" tabindex="-1" :style="{ background: book.color }">Ages {{ ageRange(book) }} · {{ book.stage }}</a>
-        <span>{{ book.ages.from }}</span><span class="to">{{ book.ages.to }}</span>
+        <a class="span" :href="`#${book.slug}`" tabindex="-1" :style="{ background: bookColor(book.slug) }">Ages {{ ageRange(book) }} · {{ book.stage }}</a>
+        <span>{{ book.ageFrom }}</span><span class="to">{{ book.ageTo }}</span>
       </div>
     </div>
   </div>
