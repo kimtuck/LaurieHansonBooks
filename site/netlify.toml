@@ -2,6 +2,9 @@
 #   Base directory: site    Production branch: release    Branch deploys: Design
 #   Keys (NUXT_SUPABASE_URL, NUXT_SUPABASE_SECRET_KEY) are entered there, per context, never here.
 
+# Netlify passes the variables in this file to the build only, not to the running site. nuxt.config.ts builds in the two below;
+# any other setting the site reads while running must be entered in Netlify's settings instead.
+
 [build]
   command = "npm run build"
   publish = "dist"

@@ -22,6 +22,9 @@ export default defineNuxtConfig({
   /**
    * Set with NUXT_* environment variables (see .env.example). Only `public` reaches the browser:
    * the site's address and, from stage 3, the PayPal client ID.
+   *
+   * Netlify gives the variables in netlify.toml to the build only, not to the running site. So the two set there
+   * (siteEnv, siteIndexable) are read here and built in. Never do that with a key: keys are read when the site runs.
    */
   runtimeConfig: {
     /** 'supabase' or 'memory'. Empty: Supabase when configured, otherwise memory on a developer's machine. */
@@ -29,11 +32,11 @@ export default defineNuxtConfig({
     supabaseUrl: '',
     supabaseSecretKey: '',
     /** 'local', 'test' or 'live'. Events from anything but live are marked as test. */
-    siteEnv: 'local',
+    siteEnv: process.env.NUXT_SITE_ENV || 'local',
     public: {
       siteUrl: '',
       /** Becomes true at launch (LCH). Until then search engines are told to stay out. */
-      siteIndexable: false,
+      siteIndexable: process.env.NUXT_PUBLIC_SITE_INDEXABLE === 'true',
     },
   },
   routeRules: {
