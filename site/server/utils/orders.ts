@@ -45,6 +45,8 @@ export interface PendingOrderResult {
   totalCents?: number
   paypalOrderId?: string | null
   paymentStatus?: PaymentStatus
+  /** For an existing order: was it asked for again with the same email? */
+  sameBuyer?: boolean
 }
 
 /** An order as the server needs it to talk to PayPal */
@@ -88,7 +90,7 @@ export interface OrderDetail extends OrderView {
 export interface OutboxEmail {
   id: string
   idempotencyKey: string
-  template: 'order_confirmation' | 'owner_order_alert' | 'inquiry_notification'
+  template: 'order_confirmation' | 'owner_order_alert' | 'owner_payment_review' | 'inquiry_notification'
   recipient: string
   orderId: string | null
   inquiryId: string | null

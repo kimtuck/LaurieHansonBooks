@@ -22,7 +22,8 @@ export default defineEventHandler(async (event) => {
   const attempts = saved.attempts + 1
   try {
     const result = await processWebhook(store, paypal, body, emailConfig(event))
-    await store.markWebhookEvent(body.id, attempts, null)
+    // A kept notification stays unprocessed (with a note), so it can be replayed once the code acts on it
+    await store.markWebhookEvent(body.id, attempts, result === KEPT ? 'kept: not acted on yet' : null)
     return { ok: true, result }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

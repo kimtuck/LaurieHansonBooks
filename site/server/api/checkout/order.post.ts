@@ -9,6 +9,10 @@ import type { PayPalItem } from '../../utils/paypal'
  *
  * Replies `{ paypalOrderId, token, label }`, or `409 { status: 'repriced', quote }` when today's total isn't the one
  * the buyer saw, so they can look again before paying (CHK-16).
+ *
+ * The order's ID comes from the browser, so a repeat is answered with the order's status link only when it brings the
+ * same email as the first request: knowing an order's ID alone gets nobody into it. Anyone else gets `start_again`,
+ * and the browser starts a new attempt.
  */
 export default defineEventHandler(async (event) => {
   const body = await readChecked(event, CreateOrderSchema, MAX_CHECKOUT_BODY_BYTES)
@@ -16,7 +20,13 @@ export default defineEventHandler(async (event) => {
   const store = useStore()
   const paypal = usePayPal()
   const lines = cleanLines(body.lines)
-  const pricing = await store.loadPricing()
+  let pricing
+  try {
+    pricing = await store.loadPricing()
+  } catch (error) {
+    console.error('[checkout] pricing not loaded:', error instanceof Error ? error.message : error)
+    throw createError({ statusCode: 503, statusMessage: 'Ordering is briefly unavailable. Please try again in a few minutes.' })
+  }
   if (!canTakePayment(config.siteEnv, pricing)) throw createError({ statusCode: 503, statusMessage: 'Ordering opens soon.' })
 
   const key = orderTokenKey(event)
@@ -52,9 +62,15 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, 409)
     return { status: result.status, quote: quote() }
   }
+  if (result.status === 'existing' && !result.sameBuyer) {
+    setResponseStatus(event, 409)
+    return { status: 'start_again' }
+  }
   if (result.paymentStatus && result.paymentStatus !== 'pending') {
     setResponseStatus(event, 409)
-    return { status: result.paymentStatus === 'paid' ? 'already_paid' : 'start_again', token }
+    // needs_review: the money arrived but is being checked, so for the buyer it is paid
+    const paid = result.paymentStatus === 'paid' || result.paymentStatus === 'needs_review'
+    return paid ? { status: 'already_paid', token } : { status: 'start_again' }
   }
   const label = orderLabel(result.number!)
 

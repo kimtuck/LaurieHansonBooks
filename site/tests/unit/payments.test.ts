@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryStore } from '../../server/utils/store'
-import { createFakePayPal, FAKE_DECLINE_NAME } from '../../server/utils/paypal'
-import { processWebhook, reconcilePending, settleCapture, type SettleConfig } from '../../server/utils/payments'
+import { createFakePayPal, FAKE_DECLINE_NAME, FAKE_PENDING_NAME } from '../../server/utils/paypal'
+import { KEPT, processWebhook, reconcilePending, settleCapture, type SettleConfig } from '../../server/utils/payments'
 import type { PendingOrderInput } from '../../server/utils/orders'
 
 /**
@@ -85,8 +85,9 @@ describe('settleCapture', () => {
     const o = await pendingOrder()
     const r = await settleCapture(store, o.id, { captureId: 'C1', status: 'COMPLETED', amountCents: o.total - 1, currency: 'USD', feeCents: null }, config)
     expect(r.status).toBe('mismatch')
-    expect((await store.getOrder(o.id))!.paymentStatus).toBe('pending')
-    expect(store.outbox).toHaveLength(0)
+    expect((await store.getOrder(o.id))!.paymentStatus).toBe('needs_review')
+    // No receipt and nothing to ship: only the owner hears, straight away
+    expect(store.outbox.map((m) => [m.template, m.status])).toEqual([['owner_payment_review', 'sent']])
   })
 
   it('marks a declined capture failed', async () => {
@@ -104,6 +105,15 @@ describe('processWebhook', () => {
   it('marks a voided order failed', async () => {
     const o = await pendingOrder()
     expect(await processWebhook(store, paypal, { event_type: 'CHECKOUT.ORDER.VOIDED', resource: { id: o.paypalOrderId, purchase_units: [{ custom_id: o.id }] } }, config)).toBe('failed')
+  })
+
+  it('keeps refunds, and a capture without an amount, for later instead of acting on them', async () => {
+    const o = await pendingOrder()
+    expect(await processWebhook(store, paypal, { event_type: 'PAYMENT.CAPTURE.REFUNDED', resource: { id: 'R1', custom_id: o.id } }, config)).toBe(KEPT)
+    expect(await processWebhook(store, paypal, { event_type: 'PAYMENT.CAPTURE.COMPLETED', resource: { id: 'C9', status: 'COMPLETED', custom_id: o.id } }, config)).toBe(KEPT)
+    expect(await processWebhook(store, paypal, { event_type: 'PAYMENT.CAPTURE.COMPLETED', resource: { id: 'C9', status: 'COMPLETED', custom_id: o.id, amount: { value: 'abc' } } }, config)).toBe(KEPT)
+    expect(store.payments).toHaveLength(0)
+    expect((await store.getOrder(o.id))!.paymentStatus).toBe('pending')
   })
 
   it('records a refused card as failed, so the buyer can be told', async () => {
@@ -126,5 +136,19 @@ describe('reconcilePending (the scheduled check)', () => {
     const tomorrow = new Date(Date.now() + 25 * 3600_000)
     expect(await reconcilePending(store, paypal, config, tomorrow)).toEqual({ failed: 1 })
     expect((await store.getOrder(stuck))!.paymentStatus).toBe('failed')
+  })
+
+  it('sets aside a payment PayPal is still holding after a week, and tells the owner once', async () => {
+    const o = await pendingOrder({ ship: { name: FAKE_PENDING_NAME, line1: '1', line2: null, city: 'X', state: 'MN', postal: '55303' } })
+    await paypal.captureOrder(o.paypalOrderId)
+    const soon = new Date(Date.now() + 15 * 60_000)
+    expect(await reconcilePending(store, paypal, config, soon)).toEqual({ not_completed: 1 })
+    expect((await store.getOrder(o.id))!.paymentStatus).toBe('pending')
+
+    const nextWeek = new Date(Date.now() + 8 * 24 * 3600_000)
+    expect(await reconcilePending(store, paypal, config, nextWeek)).toEqual({ needs_review: 1 })
+    expect(await reconcilePending(store, paypal, config, nextWeek)).toEqual({})
+    expect((await store.getOrder(o.id))!.paymentStatus).toBe('needs_review')
+    expect(store.outbox.map((m) => m.template)).toEqual(['owner_payment_review'])
   })
 })

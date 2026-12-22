@@ -125,6 +125,20 @@ export function ownerOrderAlert(order: OrderDetail, config: EmailConfig): Messag
   return { subject, text, html: layout(`<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(text)}</pre>`) }
 }
 
+/** To the owner: money arrived that doesn't match the order, or PayPal has held a payment for a week */
+export function ownerPaymentReview(order: OrderDetail, config: EmailConfig): Message {
+  const subject = `${order.test ? '[TEST] ' : ''}Order ${order.label} needs checking before it ships`
+  const text = [
+    `PayPal's payment for order ${order.label} doesn't match what the order should cost, or PayPal has been holding it for a week.`,
+    'The order is set aside: nothing has been queued to sign or ship, and the buyer has had no confirmation yet.',
+    '',
+    `Order total ${formatCents(order.totalCents)}. Look up the order in your PayPal account to see what was paid.`,
+    `${order.name} <${order.email}>`,
+    config.siteUrl ? `\nBack office: ${config.siteUrl}/admin` : '',
+  ].join('\n')
+  return { subject, text, html: layout(`<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(text)}</pre>`) }
+}
+
 const INQUIRY_TYPES: Record<SavedInquiry['type'], string> = {
   general: 'Message',
   order: 'Question about an order',
@@ -207,6 +221,10 @@ export async function deliverOutbox(
         if (order && email.template === 'order_confirmation') message = orderConfirmation(order, statusUrlFor(config, order.id), config)
         if (order && email.template === 'owner_order_alert') {
           message = ownerOrderAlert(order, config)
+          replyTo = order.email
+        }
+        if (order && email.template === 'owner_payment_review') {
+          message = ownerPaymentReview(order, config)
           replyTo = order.email
         }
       } else if (email.inquiryId) {

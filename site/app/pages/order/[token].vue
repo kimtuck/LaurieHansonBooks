@@ -28,7 +28,9 @@ onBeforeUnmount(() => clearInterval(timer))
       <p class="lead">
         {{ order.paymentStatus === 'paid'
           ? "Laurie will sign your books by hand. We've emailed your receipt, with a link back to this page."
-          : "PayPal is checking your payment, which usually takes a few minutes. We'll email you as soon as it's confirmed." }}
+          : order.paymentStatus === 'needs_review'
+            ? "Your payment arrived, but it needs a quick check by hand before Laurie signs. We'll email you once it's done; nothing more is needed from you."
+            : "PayPal is checking your payment, which usually takes a few minutes. We'll email you as soon as it's confirmed." }}
       </p>
     </template>
     <h1 v-else>Your order</h1>

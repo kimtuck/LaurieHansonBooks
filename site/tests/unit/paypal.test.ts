@@ -81,14 +81,15 @@ describe('the real client', () => {
     const paypal = createPayPal('live', 'id', 'secret', 'wh', r.fetcher)
     r.replies.push(Response.json({ name: 'UNPROCESSABLE_ENTITY', details: [{ issue: 'ORDER_ALREADY_CAPTURED' }] }, { status: 422 }))
     r.replies.push(Response.json({ id: 'PP1', status: 'COMPLETED', purchase_units: [{ custom_id: 'x', payments: { captures: [{ id: 'C', status: 'COMPLETED', amount: { value: '1.00', currency_code: 'USD' } }] } }] }))
-    const done = await paypal.captureOrder('PP1', input.orderId)
+    const done = await paypal.captureOrder('PP1')
     expect(done).toMatchObject({ ok: true, order: { capture: { captureId: 'C' } } })
     const captureCall = r.calls.find((c) => c.url.endsWith('/capture'))!
     expect(captureCall.url.startsWith('https://api-m.paypal.com')).toBe(true)
-    expect((captureCall.init.headers as Record<string, string>)['paypal-request-id']).toBe(`capture-${input.orderId}`)
+    // No request ID on a capture: a second card after a decline must not get the decline replayed
+    expect((captureCall.init.headers as Record<string, string>)['paypal-request-id']).toBeUndefined()
 
     r.replies.push(Response.json({ details: [{ issue: 'INSTRUMENT_DECLINED' }] }, { status: 422 }))
-    expect(await paypal.captureOrder('PP2', input.orderId)).toMatchObject({ ok: false, reason: 'declined' })
+    expect(await paypal.captureOrder('PP2')).toMatchObject({ ok: false, reason: 'declined' })
   })
 
   it('accepts a notification only when PayPal says the signature is good', async () => {
@@ -101,6 +102,18 @@ describe('the real client', () => {
     r.replies.push(Response.json({ verification_status: 'SUCCESS' }))
     expect(await paypal.verifyWebhook(new Headers(), '{"id":"E"}')).toBe(true)
   })
+
+  it('sends the notification back exactly as it arrived', async () => {
+    const r = recorder()
+    const paypal = createPayPal('sandbox', 'id', 'secret', 'WH-1', r.fetcher)
+    // Spacing and a number format that parsing and re-serialising would both change
+    const raw = '{ "id": "E", "resource": { "amount": { "value": 1.50 } }, "note": "caf\\u00e9" }'
+    r.replies.push(Response.json({ verification_status: 'SUCCESS' }))
+    expect(await paypal.verifyWebhook(new Headers(), raw)).toBe(true)
+    const body = String(r.calls.at(-1)!.init.body)
+    expect(body.endsWith(`"webhook_event":${raw}}`)).toBe(true)
+    expect(JSON.parse(body)).toMatchObject({ webhook_id: 'WH-1', webhook_event: { id: 'E' } })
+  })
 })
 
 describe('the fake', () => {
@@ -108,8 +121,8 @@ describe('the fake', () => {
     const fake = createFakePayPal()
     const { id } = await fake.createOrder(input)
     expect((await fake.createOrder(input)).id).toBe(id)
-    const first = await fake.captureOrder(id, input.orderId)
-    const again = await fake.captureOrder(id, input.orderId)
+    const first = await fake.captureOrder(id)
+    const again = await fake.captureOrder(id)
     expect(first).toMatchObject({ ok: true, order: { customId: input.orderId, capture: { status: 'COMPLETED', amountCents: 2773 } } })
     expect(again.ok && again.order.capture!.captureId).toBe(first.ok && first.order.capture!.captureId)
   })

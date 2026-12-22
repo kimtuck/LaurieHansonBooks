@@ -49,7 +49,7 @@ export type CaptureOutcome =
 export interface PayPal {
   mode: 'sandbox' | 'live' | 'fake'
   createOrder(input: CreateOrderInput): Promise<{ id: string }>
-  captureOrder(paypalOrderId: string, ourOrderId: string): Promise<CaptureOutcome>
+  captureOrder(paypalOrderId: string): Promise<CaptureOutcome>
   getOrder(paypalOrderId: string): Promise<PayPalOrder>
   /** Checks a notification's signature with PayPal. `rawBody` is exactly what arrived */
   verifyWebhook(headers: Headers, rawBody: string): Promise<boolean>
@@ -147,6 +147,7 @@ export function createPayPal(mode: 'sandbox' | 'live', clientId: string, secret:
     return token.value
   }
 
+  /** `body` is sent as JSON; a string is sent exactly as given */
   const call = async (path: string, init: { method: string; body?: unknown; requestId?: string }) => {
     const res = await fetcher(`${base}${path}`, {
       method: init.method,
@@ -156,7 +157,7 @@ export function createPayPal(mode: 'sandbox' | 'live', clientId: string, secret:
         prefer: 'return=representation',
         ...(init.requestId ? { 'paypal-request-id': init.requestId } : {}),
       },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.body === undefined ? undefined : typeof init.body === 'string' ? init.body : JSON.stringify(init.body),
     })
     const text = await res.text()
     const body = text ? (JSON.parse(text) as Record<string, any>) : {}
@@ -172,8 +173,10 @@ export function createPayPal(mode: 'sandbox' | 'live', clientId: string, secret:
       if (!r.ok) throw new Error(`PayPal create order: ${r.status} ${issueOf(r.body)}`)
       return { id: r.body.id as string }
     },
-    async captureOrder(paypalOrderId, ourOrderId) {
-      const r = await call(`/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}/capture`, { method: 'POST', body: {}, requestId: `capture-${ourOrderId}` })
+    async captureOrder(paypalOrderId) {
+      // No request ID here: after a declined card the buyer tries another with the same PayPal order, and a repeated
+      // ID would replay the decline. A second capture of a paid order is safe: it answers ORDER_ALREADY_CAPTURED
+      const r = await call(`/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}/capture`, { method: 'POST', body: {} })
       if (r.ok) return { ok: true, order: readOrder(r.body) }
       const issue = issueOf(r.body)
       if (issue === 'ORDER_ALREADY_CAPTURED') return { ok: true, order: await paypal.getOrder(paypalOrderId) }
@@ -188,18 +191,19 @@ export function createPayPal(mode: 'sandbox' | 'live', clientId: string, secret:
     },
     async verifyWebhook(headers, rawBody) {
       if (!webhookId) return false
-      const r = await call('/v1/notifications/verify-webhook-signature', {
-        method: 'POST',
-        body: {
-          auth_algo: headers.get('paypal-auth-algo'),
-          cert_url: headers.get('paypal-cert-url'),
-          transmission_id: headers.get('paypal-transmission-id'),
-          transmission_sig: headers.get('paypal-transmission-sig'),
-          transmission_time: headers.get('paypal-transmission-time'),
-          webhook_id: webhookId,
-          webhook_event: JSON.parse(rawBody),
-        },
-      })
+      // The notification goes back exactly as it arrived: parsing and re-serialising it could change its bytes
+      // (number formats, escapes) and so fail the signature check
+      JSON.parse(rawBody) // only to refuse something that isn't JSON
+      const fields = {
+        auth_algo: headers.get('paypal-auth-algo'),
+        cert_url: headers.get('paypal-cert-url'),
+        transmission_id: headers.get('paypal-transmission-id'),
+        transmission_sig: headers.get('paypal-transmission-sig'),
+        transmission_time: headers.get('paypal-transmission-time'),
+        webhook_id: webhookId,
+      }
+      const body = `${JSON.stringify(fields).slice(0, -1)},"webhook_event":${rawBody}}`
+      const r = await call('/v1/notifications/verify-webhook-signature', { method: 'POST', body })
       return r.ok && r.body.verification_status === 'SUCCESS'
     },
   }

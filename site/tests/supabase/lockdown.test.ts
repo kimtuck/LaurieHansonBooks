@@ -19,6 +19,7 @@ const FUNCTIONS: [string, Record<string, unknown>][] = [
   ['insert_events', { p_events: [] }],
   ['touch_updated_at', {}],
   ['create_pending_order', { p_order: {} }],
+  ['save_inquiry', { p_inquiry: {}, p_owner_email: null }],
   [
     'record_capture',
     { p_order_id: '00000000-0000-4000-8000-000000000000', p_capture_id: 'X', p_status: 'COMPLETED', p_amount_cents: 1, p_currency: 'USD', p_fee_cents: null, p_owner_email: null },

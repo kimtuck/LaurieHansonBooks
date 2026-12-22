@@ -143,6 +143,8 @@ test.describe('the books list', () => {
 
   test('suggests a book from the age, asking how they read only when two books fit', async ({ page }) => {
     await page.goto('/books')
+    // Choices made before the page's script runs would be lost; the cart's count shows it has started
+    await expect(page.getByRole('link', { name: /^Cart, \d+ books?$/ })).toBeVisible()
     const age = page.getByLabel('How old is the reader?')
 
     await age.selectOption('3')

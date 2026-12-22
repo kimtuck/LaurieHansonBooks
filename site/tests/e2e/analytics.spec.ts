@@ -187,6 +187,8 @@ test('a visitor given the copy cached for someone else keeps their own address',
   const html = await cached.text()
   expect(html.includes('stranger')).toBe(false)
   await page.route((url) => url.pathname === '/', (route) => route.fulfill({ contentType: 'text/html', body: html }))
-  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.goto('/')
+  // The cart link's count appears once the page's script runs, which is when a stray address would be put back
+  await expect(page.getByRole('link', { name: /^Cart, \d+ books?$/ })).toBeVisible()
   expect(new URL(page.url()).search).toBe('')
 })

@@ -12,7 +12,7 @@ const BROWSER = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Apple
 
 type Memory = {
   events: { name: string; visit_id: string; props: Record<string, unknown>; value_cents: number | null }[]
-  orders: { detail: { label: string; email: string; paymentStatus: string; items: { dedication: string }[]; shipments: { status: string }[] }; visitId: string | null; source: string | null }[]
+  orders: { paypalOrderId: string | null; detail: { id: string; label: string; email: string; paymentStatus: string; items: { dedication: string }[]; shipments: { status: string }[] }; visitId: string | null; source: string | null }[]
   outbox: { template: string; status: string; orderId: string | null; inquiryId: string | null }[]
 }
 const memory = async (request: APIRequestContext) => (await (await request.get('/api/internal/memory')).json()) as Memory
@@ -110,6 +110,26 @@ test('a declined card says what to do, keeps the cart, and is recorded as a fail
 
   const visitId = await visitIdOf(page)
   await expect.poll(async () => (await memory(request)).events.filter((e) => e.visit_id === visitId && e.name === 'payment_failed').map((e) => e.props.reason)).toEqual(['declined'])
+
+})
+
+test('paying again after PayPal gave up on the order starts a new one', async ({ page, request }) => {
+  const email = uniqueEmail()
+  await seedCart(page, [{ editionId: TREASURE, dedications: [''] }])
+  await page.goto('/checkout')
+  await fillDetails(page, email, 'Decline Me')
+  await page.getByRole('button', { name: 'Pay with test PayPal' }).click()
+  await expect(page.getByRole('alert')).toContainText('Your payment was declined.')
+
+  // PayPal voids the order while the page stays open
+  const first = (await memory(request)).orders.find((o) => o.detail.email === email)!
+  const voided = { id: `WH-${first.detail.id}`, event_type: 'CHECKOUT.ORDER.VOIDED', resource: { id: first.paypalOrderId, purchase_units: [{ custom_id: first.detail.id }] } }
+  expect((await request.post('/api/paypal/webhook', { headers: { 'paypal-transmission-sig': 'fake-paypal-signature' }, data: voided })).status()).toBe(200)
+
+  // The same details again: a fresh order, not an error
+  await page.getByRole('button', { name: 'Pay with test PayPal' }).click()
+  await expect.poll(async () => (await memory(request)).orders.filter((o) => o.detail.email === email).map((o) => o.detail.paymentStatus).sort()).toEqual(['failed', 'pending'])
+  await expect(page.getByRole('alert')).toContainText('Your payment was declined.')
 })
 
 test('missing details are pointed out before PayPal opens', async ({ page, request }) => {
@@ -185,6 +205,31 @@ test.describe('the server refuses', () => {
     })
     expect(res.status()).toBe(409)
     expect(await res.json()).toMatchObject({ status: 'repriced', quote: { totalCents: 900 } })
+  })
+
+  test("an order's link to anyone who brings its ID with a different email", async ({ request, baseURL }) => {
+    const attemptId = crypto.randomUUID()
+    const order = (email: string) =>
+      request.post('/api/checkout/order', {
+        headers: { ...BROWSER, origin: baseURL! },
+        data: {
+          attemptId,
+          lines: [{ editionId: TREASURE, dedications: [''] }],
+          details: { email, name: 'Sam', phone: '', ship: { name: 'Ava', line1: '1 Main St', line2: '', city: 'Ramsey', state: 'MN', postal: '55303' }, marketingOptIn: false },
+          expectedTotalCents: 900,
+        },
+      })
+    const email = uniqueEmail()
+    const first = await order(email)
+    expect(first.status()).toBe(200)
+    // The same buyer pressing Pay again gets the same order back
+    const again = await order(email.toUpperCase())
+    expect((await again.json()).token).toBe((await first.json()).token)
+
+    const other = await order(uniqueEmail())
+    expect(other.status()).toBe(409)
+    const body = await other.json()
+    expect(body).toEqual({ status: 'start_again' })
   })
 
   test('checkout requests from other sites', async ({ request }) => {

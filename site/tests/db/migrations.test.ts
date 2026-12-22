@@ -146,6 +146,7 @@ describe('lock-down: the public roles reach nothing', () => {
         asRole(db, role, () => db.query(`select public.record_capture(gen_random_uuid(), 'X', 'COMPLETED', 1, 'USD', null, null)`)),
       ).rejects.toThrow(/permission denied/)
       await expect(asRole(db, role, () => db.query(`select nextval('public.order_number_seq')`))).rejects.toThrow(/permission denied/)
+      await expect(asRole(db, role, () => db.query(`select public.save_inquiry('{}'::jsonb, null)`))).rejects.toThrow(/permission denied/)
     })
   }
 

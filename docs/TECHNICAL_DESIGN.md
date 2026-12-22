@@ -124,7 +124,10 @@ Artwork, colors and testimonials stay in code, keyed by the book's slug, because
 PayPal sits behind a small server module (`createOrder`, `capture`, `getOrder`, `verifyWebhook`) that calls PayPal's REST API with plain `fetch`, not the PayPal server SDK. The automated tests swap in a fake.
 
 - The PayPal order carries our order's UUID in `custom_id` and the readable number in `invoice_id`. Notifications are matched to orders by `custom_id`, never by anything the browser sends.
-- Every request sends a `PayPal-Request-Id`: the order's UUID when creating, and `capture-<UUID>` when capturing. A repeated capture then returns the first result. A reply of `ORDER_ALREADY_CAPTURED` means "look up the order and record it".
+- Creating a PayPal order sends a `PayPal-Request-Id` (the order's UUID), so a repeat returns the same PayPal order. Capturing sends none: after a declined card the buyer tries another on the same PayPal order, and a repeated request ID would replay the decline. A repeated capture of a paid order answers `ORDER_ALREADY_CAPTURED`, which means "look up the order and record it".
+- A repeat of an order's ID gets its status link back only when it brings the same email as the first request. Anyone else gets `start_again`, and the checkout page starts a new attempt; it also starts afresh after an hour, or when an order was given up on (voided, say).
+- A payment that doesn't match its order, or that PayPal is still holding after a week, sets the order to `needs_review`: nothing is queued to sign or ship, and the owner gets an `owner_payment_review` email. The buyer sees "Payment being checked".
+- Webhook signatures are checked by sending PayPal the notification's body exactly as it arrived. Refunds and reversals are saved but left unprocessed (with a note) until stage 4 acts on them, so they can be replayed then.
 - The order sends `amount.breakdown` (books, shipping, tax) and `items[]` that add up exactly, or PayPal refuses it.
 
 **Payment sequence**

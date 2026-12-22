@@ -51,7 +51,11 @@ watch(
 
 /** Today's prices, with the dedications as typed (the quote holds them tidied) */
 const lines = computed(() =>
-  (quote.value?.lines ?? []).map((l, i) => ({ ...l, dedications: cart.lines.value[i]?.dedications ?? l.dedications })),
+  (quote.value?.lines ?? []).map((l) => ({
+    ...l,
+    // Paired by edition, not by position: the cart may have changed while the quote was on its way
+    dedications: cart.lines.value.find((c) => c.editionId === l.editionId)?.dedications ?? l.dedications,
+  })),
 )
 const bookFor = (slug: string) => books.value.find((b) => b.slug === slug) ?? null
 const about = (l: { bookSlug: string; preorder: boolean }) => ({ slug: l.bookSlug, preorder: l.preorder })

@@ -55,10 +55,13 @@ async function begin() {
 }
 
 /** Tax depends on the state, so the total is asked for again when it changes */
+let asked = 0
 async function reprice() {
+  const mine = ++asked
   try {
     const res = await $fetch<{ quote: Quote }>('/api/cart/quote', { method: 'POST', body: { lines: cart.lines.value, state: details.value.ship.state || null } })
-    quote.value = res.quote
+    // Only the answer to the latest question counts: a slow answer for the previous state is dropped
+    if (mine === asked) quote.value = res.quote
   } catch {
     // The old total stays; the server checks it again before any payment
   }
@@ -104,12 +107,16 @@ function validate(): boolean {
   return true
 }
 
-/** One order per set of details and cart: a new ID if either changes, the same one if Pay is pressed again */
-let attempt: { key: string; id: string } | null = null
+/**
+ * One order per set of details and cart: a new ID if either changes, the same one if Pay is pressed again. An attempt
+ * older than an hour starts afresh too, as PayPal lets an unpaid order lapse after a few hours
+ */
+const ATTEMPT_MS = 60 * 60_000
+let attempt: { key: string; id: string; at: number } | null = null
 let token: string | null = null
 const attemptId = () => {
   const key = JSON.stringify([cart.lines.value, details.value, quote.value?.totalCents])
-  if (attempt?.key !== key) attempt = { key, id: crypto.randomUUID() }
+  if (attempt?.key !== key || Date.now() - attempt.at > ATTEMPT_MS) attempt = { key, id: crypto.randomUUID(), at: Date.now() }
   return attempt.id
 }
 
@@ -119,11 +126,22 @@ async function createOrder(): Promise<string> {
   paying.value = true
   message.value = null
   token = null
-  try {
-    const res = await $fetch<CreateReply>('/api/checkout/order', {
+  const send = () =>
+    $fetch<CreateReply>('/api/checkout/order', {
       method: 'POST',
       body: { attemptId: attemptId(), lines: cart.lines.value, details: details.value, expectedTotalCents: quote.value!.totalCents, visit: visit.info() },
     })
+  const statusOf = (e: unknown) => (e as { data?: CreateReply }).data?.status
+  try {
+    let res: CreateReply
+    try {
+      res = await send()
+    } catch (e) {
+      // This attempt's order was given up on (a declined card, say): once more, as a new order
+      if (statusOf(e) !== 'start_again') throw e
+      attempt = null
+      res = await send()
+    }
     token = res.token!
     return res.paypalOrderId!
   } catch (e) {
@@ -142,13 +160,14 @@ async function createOrder(): Promise<string> {
 
 async function approve(paypalOrderId: string): Promise<'done' | 'restart'> {
   try {
-    const res = await $fetch<{ status: 'paid' | 'pending' }>('/api/checkout/capture', { method: 'POST', body: { token, paypalOrderId } })
+    const res = await $fetch<{ status: 'paid' | 'pending' | 'needs_review' }>('/api/checkout/capture', { method: 'POST', body: { token, paypalOrderId } })
     const done = token!
     cart.clear()
     try {
       sessionStorage.removeItem(DETAILS_KEY)
     } catch {}
-    await navigateTo(`/order/${done}?new=1${res.status === 'pending' ? '&checking=1' : ''}`)
+    // pending: PayPal is still deciding. needs_review: the money arrived and the owner checks it. The order page says which
+    await navigateTo(`/order/${done}?new=1${res.status === 'paid' ? '' : '&checking=1'}`)
     return 'done'
   } catch (e) {
     paying.value = false

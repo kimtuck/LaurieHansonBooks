@@ -1,6 +1,7 @@
 /** An order as the buyer sees it: on the status page and in the confirmation email (PRD POST-01, POST-02). */
 
-export type PaymentStatus = 'pending' | 'paid' | 'partly_refunded' | 'refunded' | 'failed'
+/** `needs_review`: money arrived that doesn't match the order; the owner checks it by hand */
+export type PaymentStatus = 'pending' | 'paid' | 'partly_refunded' | 'refunded' | 'failed' | 'needs_review'
 export type FulfilmentStatus = 'waiting_for_release' | 'to_sign' | 'ready' | 'shipped' | 'on_hold' | 'cancelled'
 
 export interface OrderViewItem {
@@ -47,6 +48,7 @@ export function paymentLabel(status: PaymentStatus): string {
     partly_refunded: 'Partly refunded',
     refunded: 'Refunded',
     failed: 'Payment not completed',
+    needs_review: 'Payment being checked',
   }[status]
 }
 

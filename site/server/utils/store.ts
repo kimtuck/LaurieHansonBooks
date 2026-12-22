@@ -18,7 +18,7 @@ import {
 import snapshot from '../data/catalog-snapshot.json'
 
 /**
- * Everything the server reads or writes goes through a Store (docs/TECHNICAL_DESIGN.md §2).
+ * Everything the server reads or writes goes through a Store (docs/TECHNICAL_DESIGN.md Â§2).
  * - `supabase`: the real database, through supabase-js and the secret key. Steps that must happen together are database functions.
  * - `memory`: for `npm run dev` without a database, and for the browser tests. Refused on Netlify.
  */
@@ -46,6 +46,9 @@ export interface Store {
   recordCapture(input: CaptureInput): Promise<CaptureResult>
   /** Marks a pending order failed. False when it wasn't pending */
   markOrderFailed(id: string, reason: string): Promise<boolean>
+  /** Sets a pending order aside for the owner to check by hand. False when it wasn't pending */
+  /** Sets a pending order aside for the owner, and queues the owner's email about it when an address is given */
+  markOrderForReview(id: string, reason: string, ownerEmail: string | null): Promise<boolean>
   /** Pending orders created before `before`, oldest first, for the scheduled check */
   listPendingOrders(before: Date, limit: number): Promise<OrderRecord[]>
   /** Saves a PayPal notification once. `processed` says whether an earlier delivery finished it */
@@ -293,6 +296,7 @@ export function createSupabaseStore(url: string, secretKey: string): Store {
         totalCents: r.total_cents as number | undefined,
         paypalOrderId: (r.paypal_order_id as string | null | undefined) ?? null,
         paymentStatus: r.payment_status as PaymentStatus | undefined,
+        sameBuyer: r.same_buyer as boolean | undefined,
       }
     },
     async setPayPalOrderId(orderId, paypalOrderId) {
@@ -336,6 +340,27 @@ export function createSupabaseStore(url: string, secretKey: string): Store {
         .select('id')
       if (error) fail('orders', error)
       return (data ?? []).length > 0
+    },
+    async markOrderForReview(id, reason, ownerEmail) {
+      const { data, error } = await client
+        .from('orders')
+        .update({ payment_status: 'needs_review', failure_reason: reason.slice(0, 200) })
+        .eq('id', id)
+        .eq('payment_status', 'pending')
+        .select('id')
+      if (error) fail('orders', error)
+      const changed = (data ?? []).length > 0
+      if (changed && ownerEmail) {
+        // The same key as record_capture's, so the owner hears about an order once whichever way it got here
+        const { error: queueError } = await client
+          .from('email_outbox')
+          .upsert(
+            { idempotency_key: `order-${id}-payment-review`, template: 'owner_payment_review', recipient: ownerEmail, order_id: id },
+            { onConflict: 'idempotency_key', ignoreDuplicates: true },
+          )
+        if (queueError) fail('email_outbox', queueError)
+      }
+      return changed
     },
     async listPendingOrders(before, limit) {
       const { data, error } = await client
@@ -392,18 +417,10 @@ export function createSupabaseStore(url: string, secretKey: string): Store {
       if (error) fail('email_outbox', error)
     },
     async saveInquiry(row, ownerEmail) {
-      const { data, error } = await client.from('inquiries').insert(row).select('id,created_at').single()
-      if (error) fail('inquiries', error)
-      if (ownerEmail) {
-        const { error: queueError } = await client.from('email_outbox').insert({
-          idempotency_key: `inquiry-${data!.id}-notification`,
-          template: 'inquiry_notification',
-          recipient: ownerEmail,
-          inquiry_id: data!.id,
-        })
-        if (queueError) fail('email_outbox', queueError)
-      }
-      return { ...row, id: data!.id, createdAt: data!.created_at }
+      // The message and its notification in one transaction, so neither is saved without the other
+      const { data, error } = await client.rpc('save_inquiry', { p_inquiry: row, p_owner_email: ownerEmail })
+      if (error) fail('save_inquiry', error)
+      return { ...row, id: data as string, createdAt: new Date().toISOString() }
     },
     async getInquiry(id) {
       const { data, error } = await client.from('inquiries').select('id,type,name,email,organization,message,page,test,created_at').eq('id', id).maybeSingle()
@@ -530,7 +547,7 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
       const existing = byId(o.id)
       if (existing) {
         const d = existing.detail
-        return { status: 'existing', id: d.id, number: Number(d.label.slice(3)), booksCents: d.booksCents, shippingCents: d.shippingCents, taxCents: d.taxCents, totalCents: d.totalCents, paypalOrderId: existing.paypalOrderId, paymentStatus: d.paymentStatus }
+        return { status: 'existing', id: d.id, number: Number(d.label.slice(3)), booksCents: d.booksCents, shippingCents: d.shippingCents, taxCents: d.taxCents, totalCents: d.totalCents, paypalOrderId: existing.paypalOrderId, paymentStatus: d.paymentStatus, sameBuyer: d.email === o.email.trim().toLowerCase() }
       }
       if (!o.items.length) return { status: 'empty' }
       if (o.items.length > pricing.settings.maxCopiesPerOrder) return { status: 'over_limit' }
@@ -589,7 +606,13 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
       if (payment) payment.status = c.status
       else state.payments.push({ orderId: c.orderId, captureId: c.captureId, status: c.status, amountCents: c.amountCents })
       if (c.status !== 'COMPLETED') return { status: 'not_completed', changed: false, number }
-      if (c.amountCents !== o.detail.totalCents || c.currency !== 'USD') return { status: 'mismatch', changed: false, number }
+      if (c.amountCents !== o.detail.totalCents || c.currency !== 'USD') {
+        if (o.detail.paymentStatus === 'pending' || o.detail.paymentStatus === 'failed') {
+          o.detail.paymentStatus = 'needs_review'
+          if (c.ownerEmail) queue(`order-${c.orderId}-payment-review`, 'owner_payment_review', c.ownerEmail, { orderId: c.orderId })
+        }
+        return { status: 'mismatch', changed: false, number }
+      }
       if (o.detail.paymentStatus !== 'pending' && o.detail.paymentStatus !== 'failed') return { status: 'already_paid', changed: false, number }
       o.detail.paymentStatus = 'paid'
       o.detail.paidAt = new Date().toISOString()
@@ -606,6 +629,14 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
       if (!o || o.detail.paymentStatus !== 'pending') return false
       o.detail.paymentStatus = 'failed'
       o.failureReason = reason
+      return true
+    },
+    async markOrderForReview(id: string, reason: string, ownerEmail: string | null) {
+      const o = byId(id)
+      if (!o || o.detail.paymentStatus !== 'pending') return false
+      o.detail.paymentStatus = 'needs_review'
+      o.failureReason = reason
+      if (ownerEmail) queue(`order-${id}-payment-review`, 'owner_payment_review', ownerEmail, { orderId: id })
       return true
     },
     async listPendingOrders(before: Date, limit: number) {

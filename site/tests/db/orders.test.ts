@@ -128,11 +128,13 @@ describe('create_pending_order', () => {
     expect((await db.query(`select 1 from public.orders where id = $1`, [o.id])).rows).toHaveLength(0)
   })
 
-  it('returns the same order when asked twice with one ID', async () => {
+  it('returns the same order when asked twice with one ID, and says whether it is the same buyer', async () => {
     const o = order([{ edition_id: TREASURE }])
-    const first = await create(o)
-    const again = await create(o)
-    expect(again).toMatchObject({ status: 'existing', id: first.id, number: first.number, total_cents: first.total_cents })
+    const [first, again] = await Promise.all([create(o), create(o)])
+    expect(first.status).toBe('created')
+    expect(again).toMatchObject({ status: 'existing', id: first.id, number: first.number, total_cents: first.total_cents, same_buyer: true })
+    expect(await create({ ...o, email: 'Someone.Else@example.com' })).toMatchObject({ status: 'existing', same_buyer: false })
+    expect(await create({ ...o, email: ' BUYER@example.com ' })).toMatchObject({ status: 'existing', same_buyer: true })
   })
 
   it.each([
@@ -196,11 +198,12 @@ describe('record_capture', () => {
   it.each([
     ['a different amount', 1, 'USD'],
     ['a different currency', 0, 'CAD'],
-  ])('never marks paid for %s', async (_label, extra, currency) => {
+  ])('never marks paid for %s: sets it aside for the owner to review', async (_label, extra, currency) => {
     const r = await create(order([{ edition_id: TREASURE }]))
     expect(await capture(r.id, `CAP-${_label}`, 'COMPLETED', r.total_cents + extra, currency)).toMatchObject({ status: 'mismatch', changed: false })
-    expect((await db.query(`select payment_status from public.orders where id = $1`, [r.id])).rows[0]).toEqual({ payment_status: 'pending' })
-    expect((await db.query(`select count(*)::int as n from public.email_outbox where order_id = $1`, [r.id])).rows[0]).toEqual({ n: 0 })
+    expect((await db.query(`select payment_status from public.orders where id = $1`, [r.id])).rows[0]).toEqual({ payment_status: 'needs_review' })
+    expect((await db.query(`select template from public.email_outbox where order_id = $1`, [r.id])).rows).toEqual([{ template: 'owner_payment_review' }])
+    expect((await db.query(`select count(*)::int as n from public.shipments where order_id = $1`, [r.id])).rows[0]).toEqual({ n: 0 })
   })
 
   it('still records money that arrives after the order was given up on', async () => {
@@ -211,5 +214,28 @@ describe('record_capture', () => {
 
   it('reports an unknown order', async () => {
     expect(await capture('00000000-0000-4000-8000-000000000000', 'CAP-X', 'COMPLETED', 1)).toMatchObject({ status: 'not_found' })
+  })
+})
+
+describe('save_inquiry', () => {
+  it('saves the message and its notification together', async () => {
+    const save = (owner: string | null) =>
+      asRole(db, 'service_role', () =>
+        db.query<{ id: string }>(`select public.save_inquiry($1::jsonb, $2) as id`, [
+          JSON.stringify({ type: 'bulk', name: 'Ms Reed', email: 'reed@school.example', organization: '', message: '30 copies', page: '/contact', test: true }),
+          owner,
+        ]),
+      )
+    const { id } = (await save('owner@example.com')).rows[0]!
+    expect((await db.query(`select type, organization, test from public.inquiries where id = $1`, [id])).rows).toEqual([{ type: 'bulk', organization: null, test: true }])
+    expect((await db.query(`select template, recipient from public.email_outbox where inquiry_id = $1`, [id])).rows).toEqual([{ template: 'inquiry_notification', recipient: 'owner@example.com' }])
+    const quiet = (await save(null)).rows[0]!.id
+    expect((await db.query(`select count(*)::int as n from public.email_outbox where inquiry_id = $1`, [quiet])).rows[0]).toEqual({ n: 0 })
+  })
+
+  it('saves nothing when the message is refused', async () => {
+    const before = (await db.query<{ n: number }>(`select count(*)::int as n from public.inquiries`)).rows[0]!.n
+    await expect(db.query(`select public.save_inquiry($1::jsonb, 'owner@example.com')`, [JSON.stringify({ type: 'spam', name: 'x', email: 'x@example.com', message: 'x', page: '/' })])).rejects.toThrow()
+    expect((await db.query<{ n: number }>(`select count(*)::int as n from public.inquiries`)).rows[0]!.n).toBe(before)
   })
 })
