@@ -2,6 +2,6 @@
 export default defineEventHandler((event) => {
   setResponseHeader(event, 'Content-Type', 'text/plain; charset=utf-8')
   if (!useRuntimeConfig(event).public.siteIndexable) return 'User-agent: *\nDisallow: /\n'
-  // The sitemap line is added with the sitemap (SEO-07, stage 5)
-  return 'User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /checkout\nDisallow: /order/\n'
+  const base = useRuntimeConfig(event).public.siteUrl || getRequestURL(event).origin
+  return `User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\n\nSitemap: ${base.replace(/\/$/, '')}/sitemap.xml\n`
 })

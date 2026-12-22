@@ -153,6 +153,10 @@ PayPal sits behind a small server module (`createOrder`, `capture`, `getOrder`, 
 
 **Emails:** sent straight after the order is saved, and retried by the scheduled job. Each uses a Resend idempotency key such as `order-<UUID>-confirmation`, so the browser route and a notification can't both send it. *Confirm the header name.* **Resend account (decided 2026-12-21):** the owner's existing Resend account, which also serves another project. The site's domain is added there with its own sending subdomain, and test and live each get a sending-only key limited to that domain. The free plan's limits (100 emails a day, 3,000 a month) are shared by **every** domain in the account: the other project, test and live. Move to Pro if order emails come near them.
 
+**Order-status links (built in stage 3):** the secret in `/order/<secret>` is an HMAC of the order's ID with `NUXT_ORDER_TOKEN_KEY`, so an email sent later (by a notification or the scheduled check) can still carry the link. Only its SHA-256 hash is stored in `orders.token_hash`, so the database alone can't produce a link. Changing the key breaks links already sent.
+
+**Built in stage 3, for reference:** pricing rules are in `shared/pricing.ts` and repeated in `create_pending_order`; a database test checks they agree, including tax rounding (rates are stored in millionths, so the sums are exact). The order's ID is made by the checkout page for each attempt, so pressing Pay twice makes one order. PayPal is in `server/utils/paypal.ts`; `server/utils/payments.ts` turns captures and notifications into records. A stand-in PayPal (`NUXT_PAYPAL_MODE=fake`) runs the browser tests; the server refuses it on Netlify and on live (SEC-08). The browser tests read what was saved from `/api/internal/memory`, which answers only with the memory store, itself refused on Netlify.
+
 **Pre-orders:** capturing the money when the order is placed is right, since an authorization lasts at most 29 days. PayPal may hold funds for a new seller until tracking is added, so stage 4 sends tracking numbers to PayPal when an order ships.
 
 ## 6. Staff sign-in

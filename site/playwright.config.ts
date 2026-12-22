@@ -31,10 +31,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], userAgent: DESKTOP_UA, channel: process.env.CI ? undefined : 'chrome' } },
-    { name: 'phone', use: { ...devices['Pixel 7'], channel: process.env.CI ? undefined : 'chrome' }, testMatch: /(home|books)\.spec\.ts/ },
+    { name: 'phone', use: { ...devices['Pixel 7'], channel: process.env.CI ? undefined : 'chrome' }, testMatch: /(home|books|checkout)\.spec\.ts/ },
   ],
   webServer: [
-    server(PORT, { NUXT_DATA_STORE: 'memory' }),
+    server(PORT, { NUXT_DATA_STORE: 'memory', NUXT_PAYPAL_MODE: 'fake', NUXT_OWNER_EMAIL: 'owner@example.com' }),
     // A database address where nothing answers: every page must fall back to the snapshot
     server(DOWN_PORT, { NUXT_DATA_STORE: 'supabase', NUXT_SUPABASE_URL: 'http://127.0.0.1:9', NUXT_SUPABASE_SECRET_KEY: 'unused' }),
   ],

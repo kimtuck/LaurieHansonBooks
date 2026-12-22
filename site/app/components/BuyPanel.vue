@@ -3,10 +3,20 @@ import { currentPriceCents, expectedLabel, formatCents, isPreorder, type Catalog
 import { buyNotesFor } from '~/data/books'
 
 /**
- * Every way to buy one book (BK-02), with the signed copy first. The cart arrives in stage 3; until then the button
- * is shown switched off, so the page can be reviewed as it will look.
+ * Every way to buy one book (BK-02), with the signed copy first. "Add to cart" puts one signed copy in the cart; the
+ * dedication is written there (CHK-03). While the page is drawn from the built-in catalog copy, ordering is paused.
  */
-const props = defineProps<{ book: CatalogBook }>()
+const props = defineProps<{ book: CatalogBook; orderingPaused?: boolean }>()
+const cart = useCart()
+const added = ref(false)
+const inCart = computed(() => cart.lines.value.find((l) => l.editionId === props.book.print?.id)?.dedications.length ?? 0)
+
+function addToCart() {
+  const print = props.book.print
+  if (!print || price.value === null) return
+  cart.add({ editionId: print.id, slug: props.book.slug, preorder: preorder.value, priceCents: price.value })
+  added.value = true
+}
 
 const preorder = computed(() => isPreorder(props.book))
 const price = computed(() => currentPriceCents(props.book))
@@ -28,8 +38,18 @@ const notes = computed(() => buyNotesFor(props.book.slug))
         You pay when you order. Laurie signs your copy and ships it when the book is released<template v-if="expected">, expected {{ expected }}</template>.
       </p>
       <p v-else class="note">Signed by hand, with your own message inside if you'd like. Ships from Minnesota within 1 week.</p>
-      <button type="button" class="btn" disabled aria-describedby="ordering-soon">{{ preorder ? 'Pre-order' : 'Add to cart' }}</button>
-      <p id="ordering-soon" class="soon">Online ordering opens soon.</p>
+      <template v-if="orderingPaused">
+        <button type="button" class="btn" disabled aria-describedby="ordering-paused">{{ preorder ? 'Pre-order' : 'Add to cart' }}</button>
+        <p id="ordering-paused" class="soon">Ordering is briefly unavailable. Please try again in a few minutes.</p>
+      </template>
+      <template v-else>
+        <button type="button" class="btn" @click="addToCart">{{ preorder ? 'Pre-order' : 'Add to cart' }}</button>
+        <p class="added" role="status">
+          <template v-if="added && inCart">
+            ✓ {{ inCart === 1 ? 'In your cart.' : `${inCart} copies in your cart.` }} <NuxtLink to="/cart" :prefetch="false">Add a dedication and check out</NuxtLink>
+          </template>
+        </p>
+      </template>
     </template>
     <p v-else class="note">Coming soon<template v-if="expected">, expected {{ expected }}</template>. Signed copies will be available here.</p>
     <ul v-if="notes.length" class="notes">
@@ -58,6 +78,9 @@ const notes = computed(() => buyNotesFor(props.book.slug))
 .btn { width: 100%; min-height: 48px; border: 0; cursor: pointer; font-family: var(--sans); }
 .btn:disabled { cursor: not-allowed; opacity: 0.55; box-shadow: none; }
 .btn:disabled:hover { background: var(--amber); }
+.added { font-size: 15px; margin: 8px 0 0; text-align: center; min-height: 0; }
+.added:empty { display: none; }
+.added a { font-weight: 700; color: var(--amber); }
 .soon { font-size: 14px; font-weight: 700; color: var(--soft); text-align: center; margin: 6px 0 0; }
 .notes { margin: 14px 0 0; padding: 12px 14px 12px 30px; background: var(--paper); border-radius: 12px; font-size: 15px; }
 .notes li + li { margin-top: 6px; }

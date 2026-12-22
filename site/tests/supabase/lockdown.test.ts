@@ -10,8 +10,20 @@ const url = process.env.LOCKDOWN_SUPABASE_URL?.replace(/\/$/, '')
 const publicKey = process.env.LOCKDOWN_PUBLIC_KEY
 const secretKey = process.env.LOCKDOWN_SECRET_KEY
 
-const TABLES = ['books', 'editions', 'shipping_rule', 'settings', 'staff', 'events']
-const FUNCTIONS = ['insert_events', 'touch_updated_at']
+const TABLES = [
+  'books', 'editions', 'retail_links', 'shipping_rule', 'settings', 'staff', 'events', 'signups', 'inquiries',
+  'orders', 'order_items', 'shipments', 'payments', 'webhook_events', 'email_outbox', 'tax_rates',
+]
+/** Each function with arguments that match its signature, so a refusal means "not allowed", not "no such function" */
+const FUNCTIONS: [string, Record<string, unknown>][] = [
+  ['insert_events', { p_events: [] }],
+  ['touch_updated_at', {}],
+  ['create_pending_order', { p_order: {} }],
+  [
+    'record_capture',
+    { p_order_id: '00000000-0000-4000-8000-000000000000', p_capture_id: 'X', p_status: 'COMPLETED', p_amount_cents: 1, p_currency: 'USD', p_fee_cents: null, p_owner_email: null },
+  ],
+]
 
 // In CI the check must run, never quietly skip
 if (process.env.LOCKDOWN_REQUIRED && (!url || !publicKey || !secretKey)) {
@@ -38,8 +50,8 @@ describe.skipIf(!url || !publicKey)('a running Supabase is locked to the public 
     expect([401, 403, 404]).toContain(res.status)
   })
 
-  it.each(FUNCTIONS)('refuses to run %s', async (fn) => {
-    const res = await rest(`rpc/${fn}`, publicKey!, { method: 'POST', body: JSON.stringify({ p_events: [] }) })
+  it.each(FUNCTIONS)('refuses to run %s', async (fn, args) => {
+    const res = await rest(`rpc/${fn}`, publicKey!, { method: 'POST', body: JSON.stringify(args) })
     expect([401, 403, 404]).toContain(res.status)
   })
 

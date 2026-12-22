@@ -114,7 +114,12 @@ Then confirm the *Confirm* items in the technical design on the first preview.
 - Search basics: titles, descriptions, structured data, sitemap, and redirects from old addresses (SEO-01 to SEO-10)
 - **Analytics:** book views, Amazon and library clicks, signups
 
-**Done when:** every link works (buying buttons stay switched off until stage 3), pages pass the accessibility and speed targets on a phone, and Laurie has approved the wording.
+**Done when:** every link works (buying buttons stayed switched off until stage 3), pages pass the accessibility and speed targets on a phone, and Laurie has approved the wording.
+
+**Status, 2026-12-22: built, waiting for Laurie's review.** Book pages, the books list, signups, and now About, Signed copies, Libraries and schools (with the bulk and visit form), Contact (saved, then emailed to the owner), Shipping and returns (with terms of sale), Privacy (with the switch that turns off visit counting), a 404 page with helpful links, `sitemap.xml`, permanent redirects from the old addresses (any capitalisation, with or without a trailing slash) and structured data (`Book`/`Offer`, `BreadcrumbList`, `Person`, `Organization`). Still open:
+- Laurie approves the wording, especially the About facts and the shipping, returns and privacy pages (the returns wording follows Q21's default: new date emailed, refund offered).
+- Keyword research (SEO-13), photos of real inscriptions for Signed copies (PG-02), share images (SEO-08), library catalog links (Q2).
+- Accessibility and speed checks on a phone, on the `Design` preview.
 
 ### Stage 3: Cart, checkout and pre-orders
 
@@ -126,6 +131,16 @@ Then confirm the *Confirm* items in the technical design on the first preview.
 - **Analytics:** add to cart, begin checkout, start payment, payment failures, and visit ID and source saved with each order
 
 **Done when:** automated tests cover prices, shipping, tax and a full purchase; closing the browser straight after paying still produces an order; and each funnel step is recorded exactly once.
+
+**Status, 2026-12-22: code done and tested locally; waits on the owner's setup.** Cart with a dedication and live preview for each copy, the copy limit with a bulk-order invitation, one-screen checkout, PayPal's buttons (PayPal, Venmo, cards), capture recorded by the server from the browser, from PayPal's notifications or from the 15-minute check, pre-orders on their own shipment, confirmation and owner emails through the outbox, and the order page behind a secret link. Tested: prices, shipping and tax in the server and the database agree; a full purchase; a declined card; a notification arriving when the buyer closed the page, and twice; `begin_checkout` and `payment_started` once each per visit. The browser tests use a stand-in for PayPal that the server refuses on Netlify and on live.
+
+Owner's setup, in this order:
+1. Apply the migrations to test: `supabase db push` (adds `inquiries` and the order tables).
+2. PayPal developer dashboard, sandbox: create a REST app. Add a webhook to `https://design--<site>.netlify.app/api/paypal/webhook` with the events `CHECKOUT.ORDER.APPROVED`, `CHECKOUT.ORDER.VOIDED` and `PAYMENT.CAPTURE.*`.
+3. In Netlify (test contexts): `NUXT_PAYPAL_MODE=sandbox`, `NUXT_PAYPAL_CLIENT_ID` and `NUXT_PUBLIC_PAYPAL_CLIENT_ID` (the same value), `NUXT_PAYPAL_SECRET`, `NUXT_PAYPAL_WEBHOOK_ID`, `NUXT_ORDER_TOKEN_KEY` and `NUXT_INTERNAL_SECRET` (long random strings, different for test and live, never changed), `NUXT_OWNER_EMAIL`, and for Resend `NUXT_RESEND_API_KEY`, `NUXT_EMAIL_FROM`, `NUXT_EMAIL_REPLY_TO`. `NUXT_STATEMENT_NAME` once PayPal shows the name on statements. `site/.env.example` explains each.
+4. One sandbox purchase by hand on the `Design` address, with a sandbox buyer account, and a check that both emails arrive.
+
+Still open: Apple Pay and Google Pay (CHK-07) wait for PayPal's approval; sales tax rates (CMP-01) block taking money on live until entered or "no tax" is set; refunds made in PayPal are kept as notifications and applied to orders in stage 4; generated database types (technical design §2) weren't adopted, as the hand-written shapes are still few and tested.
 
 ### Stage 4: The back office needed for launch
 

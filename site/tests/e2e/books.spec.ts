@@ -30,9 +30,7 @@ test.describe('a book page', () => {
     const buy = page.locator('#buy')
     await expect(buy).toContainText('$5.00')
     await expect(buy).toContainText('List price $16.95')
-    // Buying waits for stage 3: the button is there, switched off, and says why
-    await expect(buy.getByRole('button', { name: 'Add to cart' })).toBeDisabled()
-    await expect(buy).toContainText('Online ordering opens soon.')
+    await expect(buy.getByRole('button', { name: 'Add to cart' })).toBeEnabled()
 
     const amazon = buy.getByRole('link', { name: "Amazon (Treasure's Gift, opens in a new tab)" })
     await expect(amazon).toHaveAttribute('href', 'https://www.amazon.com/Treasures-Gift-Laurie-Hanson/dp/1592986234')
@@ -81,7 +79,7 @@ test.describe('a book page', () => {
     await expect(buy).toContainText('$15.95')
     await expect(buy).toContainText('List price $17.95')
     await expect(buy).toContainText('expected March 2027')
-    await expect(buy.getByRole('button', { name: 'Pre-order' })).toBeDisabled()
+    await expect(buy.getByRole('button', { name: 'Pre-order' })).toBeEnabled()
     await expect(page.locator('dl')).toContainText('FormatTo be announced')
     await expect(page.locator('dl')).toContainText('ExpectedMarch 2027')
     await expect(page.getByText('More about the story is coming soon.')).toBeVisible()

@@ -15,7 +15,7 @@ const year = new Date().getFullYear()
       <nav aria-label="Main">
         <NuxtLink v-for="link in links" :key="link.to" :to="link.to" :prefetch="false">{{ link.label }}<span v-if="link.more" class="more">{{ link.more }}</span></NuxtLink>
       </nav>
-      <NuxtLink class="cart" to="/cart" :prefetch="false">Cart (0)</NuxtLink>
+      <CartLink />
     </header>
     <main><slot /></main>
     <footer>
@@ -38,7 +38,6 @@ const year = new Date().getFullYear()
 nav { display: flex; flex-wrap: wrap; gap: 6px 28px; }
 nav a { text-decoration: none; padding: 4px 0; }
 nav a:hover { text-decoration: underline; }
-.cart { border: 2px solid var(--ink); border-radius: 999px; padding: 6px 16px; text-decoration: none; white-space: nowrap; }
 footer { padding: 40px 0; color: var(--soft); font-size: 15px; }
 footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; }
 @media (max-width: 900px) {
@@ -51,7 +50,6 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
   .bar nav a { padding: 10px 0; }
   .logo { font-size: clamp(19px, 6vw, 24px); }
   .logo span { font-size: 1.15em; }
-  .cart { padding: 5px 11px; }
   .more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 </style>

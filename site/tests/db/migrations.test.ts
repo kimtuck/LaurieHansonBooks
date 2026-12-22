@@ -5,7 +5,10 @@ import { snapshotBooks } from '../../server/utils/catalog'
 import type { EventRow } from '../../server/utils/events'
 import { asRole, catalogRows, freshDatabase, migrationFiles } from './setup'
 
-const TABLES = ['books', 'editions', 'retail_links', 'shipping_rule', 'settings', 'staff', 'events', 'signups']
+const TABLES = [
+  'books', 'editions', 'retail_links', 'shipping_rule', 'settings', 'staff', 'events', 'signups', 'inquiries',
+  'orders', 'order_items', 'shipments', 'payments', 'webhook_events', 'email_outbox', 'tax_rates',
+]
 
 let db: PGlite
 beforeAll(async () => {
@@ -135,6 +138,14 @@ describe('lock-down: the public roles reach nothing', () => {
 
     it(`${role} can't call insert_events`, async () => {
       await expect(asRole(db, role, () => db.query(`select public.insert_events('[]'::jsonb)`))).rejects.toThrow(/permission denied/)
+    })
+
+    it(`${role} can't create or pay for orders`, async () => {
+      await expect(asRole(db, role, () => db.query(`select public.create_pending_order('{}'::jsonb)`))).rejects.toThrow(/permission denied/)
+      await expect(
+        asRole(db, role, () => db.query(`select public.record_capture(gen_random_uuid(), 'X', 'COMPLETED', 1, 'USD', null, null)`)),
+      ).rejects.toThrow(/permission denied/)
+      await expect(asRole(db, role, () => db.query(`select nextval('public.order_number_seq')`))).rejects.toThrow(/permission denied/)
     })
   }
 

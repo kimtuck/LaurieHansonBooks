@@ -1,6 +1,7 @@
 import type { BrowserEvent, BrowserEventName } from '#shared/analytics/events'
 import { MAX_EVENTS_PER_REQUEST } from '#shared/analytics/events'
 import { attributeSource, deviceType, withoutTrackingParams } from '#shared/analytics/source'
+import type { VisitInfo } from '#shared/checkout'
 import { resolveFirstSource, resolveVisit, type StoredFirstSource, type StoredVisit } from '#shared/analytics/visit'
 
 /**
@@ -144,5 +145,43 @@ export default defineNuxtPlugin((nuxtApp) => {
     }
   }
 
-  return { provide: { track, visitSource } }
+  /**
+   * The visit as the server needs it for checkout events and the order (ANALYTICS §5). Null when analytics is
+   * turned off: the order is then saved without a visit.
+   */
+  const visitInfo = (): VisitInfo | null => {
+    if (!enabled()) return null
+    try {
+      const { visit, first } = currentVisit()
+      return {
+        visitId: visit.id,
+        page: router.currentRoute.value.path,
+        device: deviceType(window.innerWidth),
+        source: visit.source.source,
+        medium: visit.source.medium,
+        campaign: visit.source.campaign,
+        firstSource: first.source,
+        firstMedium: first.medium,
+        firstCampaign: first.campaign,
+        test: read(STORAGE.ourDevice) === true,
+      }
+    } catch {
+      return null
+    }
+  }
+
+  /** The switch on the privacy page */
+  const analyticsEnabled = () => enabled()
+  const setAnalyticsEnabled = (on: boolean) => {
+    if (on) {
+      try {
+        localStorage.removeItem(STORAGE.optOut)
+      } catch {}
+    } else {
+      queue.length = 0
+      write(STORAGE.optOut, true)
+    }
+  }
+
+  return { provide: { track, visitSource, visitInfo, analyticsEnabled, setAnalyticsEnabled } }
 })

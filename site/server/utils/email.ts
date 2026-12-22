@@ -1,0 +1,233 @@
+import { expectedLabel, formatCents } from '#shared/catalog'
+import { groupItems } from '#shared/order'
+import { orderToken, type OrderDetail, type OutboxEmail, type SavedInquiry } from './orders'
+import type { Store } from './store'
+
+/**
+ * Order and inquiry emails through Resend (PRD EM-01, EM-04, EM-05, POST-01, POST-04; TECHNICAL_DESIGN §5).
+ * Every email is first saved in `email_outbox`; this sends what's waiting there. Without an API key (a developer's
+ * machine) emails are printed to the console instead. Everything a buyer typed is escaped (SEC-06).
+ */
+
+export const MAX_EMAIL_ATTEMPTS = 5
+
+export interface EmailConfig {
+  resendApiKey?: string
+  /** e.g. 'Laurie Hanson Books <orders@mail.lauriehansonbooks.com>' */
+  emailFrom?: string
+  /** Where replies go: a monitored inbox */
+  emailReplyTo?: string
+  siteUrl?: string
+  /** What the charge is called on a bank statement, e.g. 'PAYPAL *LAURIEHANSON' */
+  statementName?: string
+  /** Key for order-status links (orders.ts) */
+  orderTokenKey?: string
+}
+
+export interface Message {
+  subject: string
+  html: string
+  text: string
+}
+
+export const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+
+/** Escaped, with line breaks kept */
+const para = (s: string) => escapeHtml(s).replace(/\n/g, '<br>')
+
+const layout = (body: string) => `<!doctype html><html lang="en"><body style="margin:0;background:#fbf6ec;font-family:Georgia,serif;color:#3b2f2a">
+<div style="max-width:560px;margin:0 auto;padding:28px 22px;font-size:16px;line-height:1.5">${body}
+<p style="margin-top:32px;font-size:13px;color:#6b5d55">Laurie Hanson Books · Ramsey, Minnesota</p></div></body></html>`
+
+function shipTime(order: OrderDetail): string {
+  const now = order.items.some((i) => !i.preorder)
+  const later = order.items.some((i) => i.preorder)
+  const release = expectedLabel(order.expectedRelease)
+  const preorderLine = `Pre-ordered books ship when the book is released${release ? `, expected ${release}` : ''}.`
+  if (now && later) return `Books available now ship within 1 week. ${preorderLine}`
+  if (later) return preorderLine
+  return 'Laurie signs your books and ships them within 1 week.'
+}
+
+const addressLines = (o: OrderDetail) => [o.ship.name, o.ship.line1, o.ship.line2, `${o.ship.city}, ${o.ship.state} ${o.ship.postal}`].filter(Boolean) as string[]
+
+export function orderConfirmation(order: OrderDetail, statusUrl: string | null, config: EmailConfig): Message {
+  const subject = `Thank you for your order, ${order.label}`
+  const copies = order.items
+  const statement = config.statementName ? ` It will appear on your statement as ${config.statementName}.` : ' The charge is from PayPal, for Laurie Hanson Books.'
+  const totals: [string, number][] = [['Books', order.booksCents], ['Shipping', order.shippingCents]]
+  if (order.taxCents) totals.push(['Tax', order.taxCents])
+  totals.push(['Total', order.totalCents])
+
+  const text = [
+    `Dear ${order.name},`,
+    '',
+    "Thank you so much for your order! I'll sign each book by hand, with your message inside, and send it on its way.",
+    '— Laurie',
+    '',
+    `Order ${order.label}`,
+    ...copies.map((c, i) => `${i + 1}. ${c.title}${c.preorder ? ' (pre-order)' : ''}, ${formatCents(c.priceCents)}\n   Dedication: ${c.dedication || "Laurie's signature only"}`),
+    '',
+    ...totals.map(([k, v]) => `${k}: ${formatCents(v)}`),
+    `Paid with PayPal.${statement}`,
+    '',
+    'Shipping to:',
+    ...addressLines(order),
+    '',
+    shipTime(order),
+    statusUrl ? `\nSee your order at any time: ${statusUrl}` : '',
+    '',
+    'Questions, or a dedication to change? Just reply to this email.',
+  ].join('\n')
+
+  const html = layout(`
+<p style="font-family:'Caveat',cursive;font-size:24px;color:#9a5f12;margin:0">Thank you!</p>
+<h1 style="font-size:26px;margin:4px 0 16px">Your order ${escapeHtml(order.label)}</h1>
+<p>Dear ${escapeHtml(order.name)},</p>
+<p>Thank you so much for your order! I'll sign each book by hand, with your message inside, and send it on its way.</p>
+<p style="font-family:'Caveat',cursive;font-size:22px;margin:0 0 20px">— Laurie</p>
+<table role="presentation" style="width:100%;border-collapse:collapse;background:#fff;border-radius:12px">
+${copies
+  .map(
+    (c) => `<tr><td style="padding:12px 14px;border-bottom:1px solid #f3ead8"><strong>${escapeHtml(c.title)}</strong>${c.preorder ? ' <em>(pre-order)</em>' : ''}<br>
+<span style="font-size:14px;color:#6b5d55">${c.dedication ? `Dedication: “${para(c.dedication)}”` : "Laurie's signature only"}</span></td>
+<td style="padding:12px 14px;border-bottom:1px solid #f3ead8;text-align:right;white-space:nowrap">${formatCents(c.priceCents)}</td></tr>`,
+  )
+  .join('\n')}
+${totals.map(([k, v]) => `<tr><td style="padding:6px 14px;text-align:right">${k}</td><td style="padding:6px 14px;text-align:right">${k === 'Total' ? `<strong>${formatCents(v)}</strong>` : formatCents(v)}</td></tr>`).join('\n')}
+</table>
+<p style="font-size:14px;color:#6b5d55">Paid with PayPal.${escapeHtml(statement)}</p>
+<h2 style="font-size:18px;margin:24px 0 6px">Shipping to</h2>
+<p style="margin:0">${addressLines(order).map(escapeHtml).join('<br>')}</p>
+<p>${escapeHtml(shipTime(order))}</p>
+${statusUrl ? `<p><a href="${escapeHtml(statusUrl)}" style="color:#9a5f12;font-weight:bold">See your order at any time</a></p>` : ''}
+<p>Questions, or a dedication to change? Just reply to this email.</p>`)
+  return { subject, html, text }
+}
+
+export function ownerOrderAlert(order: OrderDetail, config: EmailConfig): Message {
+  const groups = groupItems(order.items)
+  const subject = `${order.test ? '[TEST] ' : ''}New order ${order.label}: ${groups.map((g) => `${g.count} × ${g.title}`).join(', ')}`
+  const lines = [
+    `${order.name} <${order.email}>${order.phone ? `, ${order.phone}` : ''}`,
+    `Total ${formatCents(order.totalCents)} (books ${formatCents(order.booksCents)}, shipping ${formatCents(order.shippingCents)}, tax ${formatCents(order.taxCents)})`,
+    '',
+    ...order.items.map((c, i) => `${i + 1}. ${c.title}${c.preorder ? ' (PRE-ORDER: ships at release)' : ''}\n   Dedication: ${c.dedication || '(signature only)'}`),
+    '',
+    'Ship to:',
+    ...addressLines(order),
+    '',
+    order.marketingOptIn ? 'Wants the newsletter.' : 'No newsletter.',
+    config.siteUrl ? `\nBack office: ${config.siteUrl}/admin` : '',
+  ]
+  const text = lines.join('\n')
+  return { subject, text, html: layout(`<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(text)}</pre>`) }
+}
+
+const INQUIRY_TYPES: Record<SavedInquiry['type'], string> = {
+  general: 'Message',
+  order: 'Question about an order',
+  bulk: 'Library, school or bulk order',
+  visit: 'School visit or reading',
+}
+
+export function inquiryNotification(inquiry: SavedInquiry): Message {
+  const subject = `${inquiry.test ? '[TEST] ' : ''}${INQUIRY_TYPES[inquiry.type]} from ${inquiry.name}`
+  const text = [
+    `${inquiry.name} <${inquiry.email}>${inquiry.organization ? `, ${inquiry.organization}` : ''}`,
+    `Sent from ${inquiry.page}`,
+    '',
+    inquiry.message,
+    '',
+    'Reply to this email to answer them.',
+  ].join('\n')
+  return { subject, text, html: layout(`<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(text)}</pre>`) }
+}
+
+export type SendResult = { ok: true; id: string | null } | { ok: false; error: string; retry: boolean }
+
+/** One email through Resend. The idempotency key stops a repeat within 24 hours from sending twice */
+export async function sendEmail(
+  config: EmailConfig,
+  to: string,
+  message: Message,
+  idempotencyKey: string,
+  replyTo: string | null,
+  fetcher: typeof fetch = fetch,
+): Promise<SendResult> {
+  if (!config.resendApiKey) {
+    console.info(`[email] (not sent: no Resend key) to ${to}: ${message.subject}\n${message.text}`)
+    return { ok: true, id: null }
+  }
+  if (!config.emailFrom) return { ok: false, error: 'No sending address (NUXT_EMAIL_FROM)', retry: false }
+  try {
+    const res = await fetcher('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${config.resendApiKey}`, 'content-type': 'application/json', 'idempotency-key': idempotencyKey },
+      body: JSON.stringify({ from: config.emailFrom, to: [to], subject: message.subject, html: message.html, text: message.text, ...(replyTo ? { reply_to: replyTo } : {}) }),
+    })
+    if (res.ok) return { ok: true, id: ((await res.json()) as { id?: string }).id ?? null }
+    const detail = await res.text().catch(() => '')
+    // 429 and 5xx are worth trying again; anything else (a bad address, a bad key) won't fix itself
+    return { ok: false, error: `${res.status} ${detail.slice(0, 200)}`, retry: res.status === 429 || res.status >= 500 }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error), retry: true }
+  }
+}
+
+/** The status link for an order, when the site's address and the key are set */
+export const statusUrlFor = (config: EmailConfig, orderId: string) =>
+  config.siteUrl && config.orderTokenKey ? `${config.siteUrl.replace(/\/$/, '')}/order/${orderToken(config.orderTokenKey, orderId)}` : null
+
+/**
+ * Send what's waiting in the outbox: for one order or inquiry straight after it's saved, or everything for the
+ * scheduled job. Never throws; returns how many were sent.
+ */
+export async function deliverOutbox(
+  store: Store,
+  config: EmailConfig,
+  options: { forId?: { orderId?: string; inquiryId?: string }; limit?: number } = {},
+  fetcher: typeof fetch = fetch,
+): Promise<number> {
+  let sent = 0
+  let emails: OutboxEmail[]
+  try {
+    emails = await store.pendingEmails(MAX_EMAIL_ATTEMPTS, options.limit ?? 20, options.forId)
+  } catch (error) {
+    console.error('[email] outbox not read:', error instanceof Error ? error.message : error)
+    return 0
+  }
+  for (const email of emails) {
+    try {
+      let message: Message | null = null
+      let replyTo: string | null = config.emailReplyTo ?? null
+      if (email.orderId) {
+        const order = await store.getOrderDetail({ id: email.orderId })
+        if (order && email.template === 'order_confirmation') message = orderConfirmation(order, statusUrlFor(config, order.id), config)
+        if (order && email.template === 'owner_order_alert') {
+          message = ownerOrderAlert(order, config)
+          replyTo = order.email
+        }
+      } else if (email.inquiryId) {
+        const inquiry = await store.getInquiry(email.inquiryId)
+        if (inquiry) {
+          message = inquiryNotification(inquiry)
+          replyTo = inquiry.email
+        }
+      }
+      const attempts = email.attempts + 1
+      if (!message) {
+        await store.recordEmail(email.id, attempts, { ok: false, error: 'Nothing to send: order or inquiry missing', final: true })
+        continue
+      }
+      const result = await sendEmail(config, email.recipient, message, email.idempotencyKey, replyTo, fetcher)
+      if (result.ok) sent++
+      else console.error(`[email] ${email.idempotencyKey} not sent:`, result.error)
+      await store.recordEmail(email.id, attempts, result.ok ? { ok: true, resendId: result.id } : { ok: false, error: result.error, final: !result.retry || attempts >= MAX_EMAIL_ATTEMPTS })
+    } catch (error) {
+      console.error(`[email] ${email.idempotencyKey} failed:`, error instanceof Error ? error.message : error)
+    }
+  }
+  return sent
+}
