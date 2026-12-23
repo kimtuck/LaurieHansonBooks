@@ -116,9 +116,13 @@ describe('processWebhook', () => {
     expect((await store.getOrder(o.id))!.paymentStatus).toBe('pending')
   })
 
-  it('records a refused card as failed, so the buyer can be told', async () => {
+  it('leaves a refused card pending, as the buyer may be choosing another way to pay; a day later it has failed', async () => {
     const o = await pendingOrder({ ship: { name: FAKE_DECLINE_NAME, line1: '1', line2: null, city: 'X', state: 'MN', postal: '55303' } })
     expect(await processWebhook(store, paypal, approved(o.paypalOrderId, o.id), config)).toBe('capture declined')
+    expect((await store.getOrder(o.id))!.paymentStatus).toBe('pending')
+
+    const tomorrow = new Date(Date.now() + 25 * 3600_000)
+    expect(await reconcilePending(store, paypal, config, tomorrow)).toEqual({ failed: 1 })
     expect((await store.getOrder(o.id))!.paymentStatus).toBe('failed')
   })
 })

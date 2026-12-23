@@ -60,7 +60,10 @@ export async function processWebhook(store: Store, paypal: PayPal, event: { even
       const { outcome, result } = await captureAndSettle(store, paypal, String(resource.id), orderId, config)
       if (!outcome.ok) {
         if (outcome.reason === 'other') throw new Error(`capture failed: ${outcome.message}`)
-        await store.markOrderFailed(orderId, `capture ${outcome.reason}`)
+        // Declined or no longer approved: usually the buyer's own capture was just refused, and PayPal's window has
+        // reopened for them to choose another way to pay. The order stays pending; the scheduled check gives up on
+        // it after a day if nothing is paid
+        console.info(`[webhook] capture of ${String(resource.id)} for order ${orderId} not made: ${outcome.message}`)
         return `capture ${outcome.reason}`
       }
       return result?.status ?? 'no capture'
@@ -132,13 +135,16 @@ export async function reconcilePending(
         continue
       }
       const at = await paypal.getOrder(order.paypalOrderId)
-      if (at.capture && at.capture.status !== 'COMPLETED' && age > 7 * 24 * 3600_000) {
+      if (!at.capture && old) {
+        // A day without a payment, whatever PayPal's status (approved but declined every time, say)
+        if (await store.markOrderFailed(order.id, at.status === 'VOIDED' ? 'voided at PayPal' : 'not paid within a day')) add('failed')
+      } else if (at.capture && at.capture.status !== 'COMPLETED' && age > 7 * 24 * 3600_000) {
         // Held by PayPal for a week: set aside for the owner, so it stops taking a place in every run
         if (await store.markOrderForReview(order.id, `capture ${at.capture.status.toLowerCase()} for a week`, config.ownerEmail)) add('needs_review')
       } else if (at.capture) add((await settleCapture(store, order.id, at.capture, config)).status)
       else if (at.status === 'APPROVED') add((await captureAndSettle(store, paypal, at.id, order.id, config)).result?.status ?? 'not captured')
-      else if (at.status === 'VOIDED' || old) {
-        if (await store.markOrderFailed(order.id, at.status === 'VOIDED' ? 'voided at PayPal' : 'not paid within a day')) add('failed')
+      else if (at.status === 'VOIDED') {
+        if (await store.markOrderFailed(order.id, 'voided at PayPal')) add('failed')
       } else add('waiting')
     } catch (error) {
       add('error')
