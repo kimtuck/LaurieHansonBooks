@@ -22,6 +22,8 @@ export default defineEventHandler(async (event) => {
   const { outcome, result } = await captureAndSettle(store, usePayPal(), body.paypalOrderId, order.id, emailConfig(event))
   if (!outcome.ok) {
     if (outcome.reason === 'declined') {
+      // Why, in PayPal's words, for whoever reads the log: the buyer is only told to try another card
+      console.warn(`[checkout] capture of ${body.paypalOrderId} declined:`, outcome.message)
       setResponseStatus(event, 402)
       return { status: 'declined' }
     }

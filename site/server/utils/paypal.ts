@@ -165,6 +165,9 @@ export function createPayPal(mode: 'sandbox' | 'live', clientId: string, secret:
   }
 
   const issueOf = (body: Record<string, any>): string => body.details?.[0]?.issue ?? body.name ?? 'UNKNOWN'
+  /** PayPal's issue, its explanation and its debug ID: what PayPal's support asks for. Holds no card or buyer details */
+  const explain = (body: Record<string, any>): string =>
+    [issueOf(body), body.details?.[0]?.description ?? body.message, body.debug_id ? `debug_id ${body.debug_id}` : null].filter(Boolean).join(' | ')
 
   const paypal: PayPal = {
     mode,
@@ -180,9 +183,9 @@ export function createPayPal(mode: 'sandbox' | 'live', clientId: string, secret:
       if (r.ok) return { ok: true, order: readOrder(r.body) }
       const issue = issueOf(r.body)
       if (issue === 'ORDER_ALREADY_CAPTURED') return { ok: true, order: await paypal.getOrder(paypalOrderId) }
-      if (issue === 'INSTRUMENT_DECLINED' || issue === 'PAYER_ACTION_REQUIRED') return { ok: false, reason: 'declined', message: issue }
-      if (issue === 'ORDER_NOT_APPROVED') return { ok: false, reason: 'not_approved', message: issue }
-      return { ok: false, reason: 'other', message: `${r.status} ${issue}` }
+      if (issue === 'INSTRUMENT_DECLINED' || issue === 'PAYER_ACTION_REQUIRED') return { ok: false, reason: 'declined', message: explain(r.body) }
+      if (issue === 'ORDER_NOT_APPROVED') return { ok: false, reason: 'not_approved', message: explain(r.body) }
+      return { ok: false, reason: 'other', message: `${r.status} ${explain(r.body)}` }
     },
     async getOrder(paypalOrderId) {
       const r = await call(`/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}`, { method: 'GET' })

@@ -88,8 +88,9 @@ describe('the real client', () => {
     // No request ID on a capture: a second card after a decline must not get the decline replayed
     expect((captureCall.init.headers as Record<string, string>)['paypal-request-id']).toBeUndefined()
 
-    r.replies.push(Response.json({ details: [{ issue: 'INSTRUMENT_DECLINED' }] }, { status: 422 }))
-    expect(await paypal.captureOrder('PP2')).toMatchObject({ ok: false, reason: 'declined' })
+    r.replies.push(Response.json({ debug_id: 'abc123', details: [{ issue: 'INSTRUMENT_DECLINED', description: 'The instrument presented was declined.' }] }, { status: 422 }))
+    // PayPal's reason goes into the log, so a decline can be explained
+    expect(await paypal.captureOrder('PP2')).toEqual({ ok: false, reason: 'declined', message: 'INSTRUMENT_DECLINED | The instrument presented was declined. | debug_id abc123' })
   })
 
   it('accepts a notification only when PayPal says the signature is good', async () => {
