@@ -108,6 +108,27 @@ describe('sendEmail', () => {
   })
 })
 
+describe('blind copy to the owner', () => {
+  const message = { subject: 's', html: 'h', text: 't' }
+  const config = { resendApiKey: 'x', emailFrom: 'f@example.com' }
+  const capture = () => {
+    const sent: Record<string, unknown>[] = []
+    const fetcher = (async (_u: string, init: RequestInit) => {
+      sent.push(JSON.parse(init.body as string))
+      return Response.json({ id: 'R1' })
+    }) as typeof fetch
+    return { sent, fetcher }
+  }
+  it('is sent only when asked for', async () => {
+    const a = capture()
+    await sendEmail(config, 'buyer@example.com', message, 'k1', null, a.fetcher, 'owner@example.com')
+    expect(a.sent[0]!.bcc).toEqual(['owner@example.com'])
+    const b = capture()
+    await sendEmail(config, 'buyer@example.com', message, 'k2', null, b.fetcher)
+    expect(b.sent[0]).not.toHaveProperty('bcc')
+  })
+})
+
 describe('order-status links (POST-02)', () => {
   it('are unguessable, stable for an order, and stored only as a hash', () => {
     const t = orderToken('key', order.id)

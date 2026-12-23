@@ -12,6 +12,9 @@ import type { Store } from './store'
 
 export const MAX_EMAIL_ATTEMPTS = 5
 
+/** Emails sent to a buyer, which the owner is blind-copied on */
+const BUYER_TEMPLATES = ['order_confirmation', 'order_shipped', 'order_refunded']
+
 export interface EmailConfig {
   resendApiKey?: string
   /** e.g. 'Laurie Hanson Books <orders@mail.lauriehansonbooks.com>' */
@@ -23,6 +26,8 @@ export interface EmailConfig {
   statementName?: string
   /** Key for order-status links (orders.ts) */
   orderTokenKey?: string
+  /** The owner's address: blind-copied on what buyers are sent, so every such email is also in the owner's inbox */
+  ownerEmail?: string | null
 }
 
 export interface Message {
@@ -229,7 +234,7 @@ export function inquiryNotification(inquiry: SavedInquiry): Message {
 
 export type SendResult = { ok: true; id: string | null } | { ok: false; error: string; retry: boolean }
 
-/** One email through Resend. The idempotency key stops a repeat within 24 hours from sending twice */
+/** One email through Resend. The idempotency key stops a repeat within 24 hours from sending twice. `bcc` is blind-copied. */
 export async function sendEmail(
   config: EmailConfig,
   to: string,
@@ -237,6 +242,7 @@ export async function sendEmail(
   idempotencyKey: string,
   replyTo: string | null,
   fetcher: typeof fetch = fetch,
+  bcc: string | null = null,
 ): Promise<SendResult> {
   if (!config.resendApiKey) {
     console.info(`[email] (not sent: no Resend key) to ${to}: ${message.subject}\n${message.text}`)
@@ -247,7 +253,7 @@ export async function sendEmail(
     const res = await fetcher('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${config.resendApiKey}`, 'content-type': 'application/json', 'idempotency-key': idempotencyKey },
-      body: JSON.stringify({ from: config.emailFrom, to: [to], subject: message.subject, html: message.html, text: message.text, ...(replyTo ? { reply_to: replyTo } : {}) }),
+      body: JSON.stringify({ from: config.emailFrom, to: [to], subject: message.subject, html: message.html, text: message.text, ...(replyTo ? { reply_to: replyTo } : {}), ...(bcc ? { bcc: [bcc] } : {}) }),
     })
     if (res.ok) return { ok: true, id: ((await res.json()) as { id?: string }).id ?? null }
     const detail = await res.text().catch(() => '')
@@ -311,7 +317,9 @@ export async function deliverOutbox(
         await store.recordEmail(email.id, attempts, { ok: false, error: 'Nothing to send: its order, shipment, refund or inquiry is missing', final: true })
         continue
       }
-      const result = await sendEmail(config, email.recipient, message, email.idempotencyKey, replyTo, fetcher)
+      const owner = config.ownerEmail?.trim().toLowerCase()
+      const bcc = owner && BUYER_TEMPLATES.includes(email.template) && owner !== email.recipient.trim().toLowerCase() ? config.ownerEmail! : null
+      const result = await sendEmail(config, email.recipient, message, email.idempotencyKey, replyTo, fetcher, bcc)
       if (result.ok) sent++
       else console.error(`[email] ${email.idempotencyKey} not sent:`, result.error)
       await store.recordEmail(email.id, attempts, result.ok ? { ok: true, resendId: result.id } : { ok: false, error: result.error, final: !result.retry || attempts >= MAX_EMAIL_ATTEMPTS })
