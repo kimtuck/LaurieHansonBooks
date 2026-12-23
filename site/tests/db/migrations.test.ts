@@ -7,7 +7,7 @@ import { asRole, catalogRows, freshDatabase, migrationFiles } from './setup'
 
 const TABLES = [
   'books', 'editions', 'retail_links', 'shipping_rule', 'settings', 'staff', 'events', 'signups', 'inquiries',
-  'orders', 'order_items', 'shipments', 'payments', 'webhook_events', 'email_outbox', 'tax_rates',
+  'orders', 'order_items', 'shipments', 'payments', 'webhook_events', 'email_outbox', 'tax_rates', 'audit_log', 'refunds',
 ]
 
 let db: PGlite
@@ -147,6 +147,19 @@ describe('lock-down: the public roles reach nothing', () => {
       ).rejects.toThrow(/permission denied/)
       await expect(asRole(db, role, () => db.query(`select nextval('public.order_number_seq')`))).rejects.toThrow(/permission denied/)
       await expect(asRole(db, role, () => db.query(`select public.save_inquiry('{}'::jsonb, null)`))).rejects.toThrow(/permission denied/)
+    })
+
+    it(`${role} can't use the back office's functions`, async () => {
+      for (const sql of [
+        `select public.admin_list_orders('{}'::jsonb)`,
+        `select public.admin_counts()`,
+        `select public.admin_mark_shipped('[]'::jsonb, 'USPS', '{}'::jsonb)`,
+        `select public.admin_update_shipping(0, 0, '{}'::jsonb)`,
+        `select public.record_refund('X', 'R', 1, 'COMPLETED')`,
+        `select public.admin_report(now(), now(), true)`,
+      ]) {
+        await expect(asRole(db, role, () => db.query(sql))).rejects.toThrow(/permission denied/)
+      }
     })
   }
 

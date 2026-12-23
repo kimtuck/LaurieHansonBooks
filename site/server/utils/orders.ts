@@ -1,5 +1,5 @@
 import { createHash, createHmac } from 'node:crypto'
-import type { PaymentStatus, FulfilmentStatus, OrderView } from '#shared/order'
+import type { PaymentStatus, FulfilmentStatus, OrderView, OrderViewShipment } from '#shared/order'
 
 /** Types and small helpers for orders on the server (TECHNICAL_DESIGN §4, §5). */
 
@@ -78,22 +78,36 @@ export interface CaptureResult {
   number?: number
 }
 
-/** The full order, for emails and the status page */
+/** The full order, for emails and the status page (which shows only its OrderView part) */
 export interface OrderDetail extends OrderView {
   id: string
   email: string
   phone: string | null
   marketingOptIn: boolean
   test: boolean
+  shipments: (OrderViewShipment & { id: string })[]
+  /** Completed refunds made in PayPal */
+  refunds: { id: string; amountCents: number; createdAt: string }[]
+}
+
+/** What `record_refund` answers */
+export interface RefundResult {
+  status: 'recorded' | 'already' | 'not_completed' | 'unknown_capture'
+  orderId?: string
+  paymentStatus?: PaymentStatus
 }
 
 export interface OutboxEmail {
   id: string
   idempotencyKey: string
-  template: 'order_confirmation' | 'owner_order_alert' | 'owner_payment_review' | 'inquiry_notification'
+  template: 'order_confirmation' | 'owner_order_alert' | 'owner_payment_review' | 'inquiry_notification' | 'order_shipped' | 'order_refunded'
   recipient: string
   orderId: string | null
   inquiryId: string | null
+  /** The shipment a shipping notice is about */
+  shipmentId: string | null
+  /** The refund a refund notice is about */
+  refundId: string | null
   attempts: number
 }
 

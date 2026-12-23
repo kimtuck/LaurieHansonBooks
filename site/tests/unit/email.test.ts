@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { escapeHtml, inquiryNotification, orderConfirmation, ownerOrderAlert, sendEmail, statusUrlFor } from '../../server/utils/email'
+import { escapeHtml, inquiryNotification, orderConfirmation, orderRefunded, orderShipped, ownerOrderAlert, sendEmail, statusUrlFor } from '../../server/utils/email'
 import { hashToken, isOrderToken, orderToken } from '../../server/utils/orders'
 import type { OrderDetail } from '../../server/utils/orders'
 
@@ -20,6 +20,7 @@ const order: OrderDetail = {
     { title: 'Cara Nose It All', bookSlug: 'cara-nose-it-all', format: 'softcover', preorder: true, priceCents: 1595, dedication: '' },
   ],
   shipments: [],
+  refunds: [],
   booksCents: 2095,
   shippingCents: 500,
   taxCents: 0,
@@ -28,6 +29,33 @@ const order: OrderDetail = {
   paidAt: '2026-12-22T15:01:00Z',
   expectedRelease: '2027-03-01',
 }
+
+describe('shipping and refund emails (EM-02, EM-03)', () => {
+  const shipped = {
+    ...order,
+    shipments: [
+      { id: 's1', status: 'shipped' as const, carrier: 'USPS', tracking: '9400 1000', shippedAt: '2026-12-28T15:00:00Z', titles: ['Good Girl, Karma'] },
+      { id: 's2', status: 'waiting_for_release' as const, carrier: null, tracking: null, shippedAt: null, titles: ['Cara Nose It All'] },
+    ],
+  }
+  it('says what was sent, how, with a tracking link, and that the pre-order follows', () => {
+    const m = orderShipped(shipped, shipped.shipments[0]!, 'https://example.test/order/abc')
+    expect(m.subject).toBe('Your signed book is on the way, LH-1001')
+    for (const text of ['Good Girl, Karma', 'Sent by USPS, tracking number 9400 1000', 'https://tools.usps.com/go/TrackConfirmAction?tLabels=94001000', 'pre-ordered book follows', 'https://example.test/order/abc']) {
+      expect(m.text).toContain(text)
+    }
+    expect(m.text).not.toContain('Cara Nose It All')
+    expect(m.html).not.toContain('<b>Buyer')
+  })
+  it('names the refund, and says nothing more will be sent once it is all refunded', () => {
+    const partly = orderRefunded({ ...order, paymentStatus: 'partly_refunded' }, { id: 'R1', amountCents: 500, createdAt: '2026-12-29T15:00:00Z' }, null)
+    expect(partly.subject).toBe('Your refund for order LH-1001')
+    expect(partly.text).toContain('We have refunded $5.00 for order LH-1001.')
+    expect(partly.text).not.toContain('nothing more will be sent')
+    const all = orderRefunded({ ...order, paymentStatus: 'refunded' }, { id: 'R2', amountCents: 2595, createdAt: '2026-12-29T15:00:00Z' }, null)
+    expect(all.text).toContain('nothing more will be sent')
+  })
+})
 
 describe('order confirmation', () => {
   const m = orderConfirmation(order, 'https://example.test/order/abc', { statementName: 'PAYPAL *LAURIEHANSON' })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { expectedLabel, formatCents } from '#shared/catalog'
-import { paymentLabel, shipmentLabel, type OrderView } from '#shared/order'
+import { paymentLabel, shipmentLabel, trackingUrl, type OrderView } from '#shared/order'
 
 /**
  * An order as its buyer sees it (POST-01, POST-02): payment, each shipment, the books with their dedications, the
@@ -36,7 +36,9 @@ const totals = computed(() => {
         <li v-for="(s, i) in order.shipments" :key="i">
           <strong>{{ shipmentLabel(s.status) }}</strong><template v-if="s.status === 'waiting_for_release' && order.expectedRelease">, expected {{ expectedLabel(order.expectedRelease) }}</template>
           <span class="muted"> · {{ [...new Set(s.titles)].join(', ') }}</span>
-          <template v-if="s.tracking"><br>Tracking: {{ s.carrier ? `${s.carrier} ` : '' }}{{ s.tracking }}</template>
+          <template v-if="s.tracking">
+            <br>Tracking: {{ s.carrier ? `${s.carrier} ` : '' }}<a v-if="trackingUrl(s.carrier, s.tracking)" :href="trackingUrl(s.carrier, s.tracking)!" target="_blank" rel="noopener">{{ s.tracking }}</a><template v-else>{{ s.tracking }}</template>
+          </template>
         </li>
       </ul>
     </section>

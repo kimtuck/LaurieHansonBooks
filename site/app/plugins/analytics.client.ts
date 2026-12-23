@@ -115,6 +115,8 @@ export default defineNuxtPlugin((nuxtApp) => {
   // One page_view for the first page and for each change of page (not for changes of hash or query only)
   let lastPath: string | null = null
   const pageView = (path: string) => {
+    // The back office isn't part of the site's traffic
+    if (path === '/admin' || path.startsWith('/admin/')) return
     if (path === lastPath) return
     lastPath = path
     track('page_view')
@@ -183,5 +185,8 @@ export default defineNuxtPlugin((nuxtApp) => {
     }
   }
 
-  return { provide: { track, visitSource, visitInfo, analyticsEnabled, setAnalyticsEnabled } }
+  /** Signing in to the back office marks this browser as ours, so its visits are left out of reports (RPT-09) */
+  const markOurDevice = () => write(STORAGE.ourDevice, true)
+
+  return { provide: { track, visitSource, visitInfo, analyticsEnabled, setAnalyticsEnabled, markOurDevice } }
 })

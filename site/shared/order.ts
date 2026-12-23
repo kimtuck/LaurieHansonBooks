@@ -74,3 +74,19 @@ export function groupItems(items: OrderViewItem[]): { title: string; preorder: b
   }
   return [...groups.values()]
 }
+
+/** The carrier's tracking page, when it is one we know */
+export function trackingUrl(carrier: string | null, tracking: string | null): string | null {
+  if (!tracking) return null
+  const t = encodeURIComponent(tracking.replace(/\s+/g, ''))
+  switch ((carrier ?? '').toLowerCase()) {
+    case 'usps':
+      return `https://tools.usps.com/go/TrackConfirmAction?tLabels=${t}`
+    case 'ups':
+      return `https://www.ups.com/track?tracknum=${t}`
+    case 'fedex':
+      return `https://www.fedex.com/fedextrack/?trknbr=${t}`
+    default:
+      return null
+  }
+}

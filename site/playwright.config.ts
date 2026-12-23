@@ -30,8 +30,15 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], userAgent: DESKTOP_UA, channel: process.env.CI ? undefined : 'chrome' } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], userAgent: DESKTOP_UA, channel: process.env.CI ? undefined : 'chrome' }, testIgnore: /admin-serial\.spec\.ts/ },
     { name: 'phone', use: { ...devices['Pixel 7'], channel: process.env.CI ? undefined : 'chrome' }, testMatch: /(home|books|checkout)\.spec\.ts/ },
+    // Prices and reports change or count the whole shop: these run alone, once everything else has finished
+    {
+      name: 'back-office-serial',
+      use: { ...devices['Desktop Chrome'], userAgent: DESKTOP_UA, channel: process.env.CI ? undefined : 'chrome' },
+      testMatch: /admin-serial\.spec\.ts/,
+      dependencies: ['desktop', 'phone'],
+    },
   ],
   webServer: [
     server(PORT, { NUXT_DATA_STORE: 'memory', NUXT_PAYPAL_MODE: 'fake', NUXT_OWNER_EMAIL: 'owner@example.com' }),

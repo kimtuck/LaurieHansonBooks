@@ -53,7 +53,22 @@ export interface PayPal {
   getOrder(paypalOrderId: string): Promise<PayPalOrder>
   /** Checks a notification's signature with PayPal. `rawBody` is exactly what arrived */
   verifyWebhook(headers: Headers, rawBody: string): Promise<boolean>
+  /**
+   * Tells PayPal a parcel's tracking number, which can release funds PayPal holds for a new seller
+   * (TECHNICAL_DESIGN §5). The buyer isn't emailed by PayPal: our own shipping email does that
+   */
+  addTracking(input: TrackingInput): Promise<void>
 }
+
+export interface TrackingInput {
+  paypalOrderId: string
+  captureId: string
+  trackingNumber: string
+  carrier: string
+}
+
+/** PayPal's names for the carriers the back office offers; other ways of sending have no tracking to report */
+export const PAYPAL_CARRIERS: Record<string, string> = { usps: 'USPS', ups: 'UPS', fedex: 'FEDEX' }
 
 export interface PayPalConfig {
   paypalMode?: string
@@ -209,6 +224,16 @@ export function createPayPal(mode: 'sandbox' | 'live', clientId: string, secret:
       const r = await call('/v1/notifications/verify-webhook-signature', { method: 'POST', body })
       return r.ok && r.body.verification_status === 'SUCCESS'
     },
+    async addTracking(input) {
+      const carrier = PAYPAL_CARRIERS[input.carrier.toLowerCase()]
+      if (!carrier) return
+      const r = await call(`/v2/checkout/orders/${encodeURIComponent(input.paypalOrderId)}/track`, {
+        method: 'POST',
+        body: { capture_id: input.captureId, tracking_number: input.trackingNumber.replace(/\s+/g, ''), carrier, notify_payer: false },
+        requestId: `track-${input.captureId}-${input.trackingNumber.replace(/\s+/g, '')}`.slice(0, 108),
+      })
+      if (!r.ok) throw new Error(`PayPal tracking: ${r.status} ${explain(r.body)}`)
+    },
   }
   return paypal
 }
@@ -223,8 +248,9 @@ export const FAKE_PENDING_NAME = 'Hold Me'
  * A stand-in for PayPal, for the browser tests and a developer's machine. Approves everything, except buyers named
  * FAKE_DECLINE_NAME (declined) or FAKE_PENDING_NAME (held for review).
  */
-export function createFakePayPal(): PayPal & { orders: Map<string, { input: CreateOrderInput; status: string; capture: PayPalCapture | null }> } {
+export function createFakePayPal(): PayPal & { orders: Map<string, { input: CreateOrderInput; status: string; capture: PayPalCapture | null }>; tracking: TrackingInput[] } {
   const orders = new Map<string, { input: CreateOrderInput; status: string; capture: PayPalCapture | null }>()
+  const tracking: TrackingInput[] = []
   const view = (id: string): PayPalOrder => {
     const o = orders.get(id)
     if (!o) throw new Error(`PayPal get order: 404 RESOURCE_NOT_FOUND`)
@@ -233,6 +259,7 @@ export function createFakePayPal(): PayPal & { orders: Map<string, { input: Crea
   return {
     mode: 'fake',
     orders,
+    tracking,
     async createOrder(input) {
       for (const [id, o] of orders) if (o.input.orderId === input.orderId) return { id }
       const id = `FAKE-${crypto.randomUUID().slice(0, 13).toUpperCase()}`
@@ -254,6 +281,10 @@ export function createFakePayPal(): PayPal & { orders: Map<string, { input: Crea
     },
     async verifyWebhook(headers) {
       return headers.get('paypal-transmission-sig') === FAKE_WEBHOOK_SIGNATURE
+    },
+    async addTracking(input) {
+      if (!orders.has(input.paypalOrderId)) throw new Error('PayPal tracking: 404 RESOURCE_NOT_FOUND')
+      if (PAYPAL_CARRIERS[input.carrier.toLowerCase()]) tracking.push(input)
     },
   }
 }

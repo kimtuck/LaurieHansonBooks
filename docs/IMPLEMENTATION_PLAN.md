@@ -140,17 +140,23 @@ Owner's setup, in this order (step by step in [STAGE_3_SETUP.md](STAGE_3_SETUP.m
 3. In Netlify (test contexts): `NUXT_PAYPAL_MODE=sandbox`, `NUXT_PAYPAL_CLIENT_ID` and `NUXT_PUBLIC_PAYPAL_CLIENT_ID` (the same value), `NUXT_PAYPAL_SECRET`, `NUXT_PAYPAL_WEBHOOK_ID`, `NUXT_ORDER_TOKEN_KEY` and `NUXT_INTERNAL_SECRET` (long random strings, different for test and live, never changed), `NUXT_OWNER_EMAIL`, and for Resend `NUXT_RESEND_API_KEY`, `NUXT_EMAIL_FROM`, `NUXT_EMAIL_REPLY_TO`. `NUXT_STATEMENT_NAME` once PayPal shows the name on statements. `site/.env.example` explains each.
 4. One sandbox purchase by hand on the `Design` address, with a sandbox buyer account, and a check that both emails arrive.
 
-Still open: Apple Pay and Google Pay (CHK-07) wait for PayPal's approval; sales tax rates (CMP-01) block taking money on live until entered or "no tax" is set; refunds made in PayPal are kept as notifications and applied to orders in stage 4; generated database types (technical design §2) weren't adopted, as the hand-written shapes are still few and tested.
+Still open: Apple Pay and Google Pay (CHK-07) wait for PayPal's approval; sales tax rates (CMP-01) block taking money on live until entered or "no tax" is set; refunds made in PayPal are kept as notifications and applied to orders in stage 4 (done); generated database types (technical design §2) weren't adopted, as the hand-written shapes are still few and tested.
 
 ### Stage 4: The back office needed for launch
 
-- Staff sign-in with MFA (BO-01)
+- Staff sign-in with MFA (BO-01); built, then turned off at Laurie's request (`NUXT_STAFF_MFA=true` turns it back on)
 - Orders: list, detail, signing sheet, packing slip, mark as shipped, shipping email (BO-10 to BO-13, BO-15, BO-17, EM-02)
 - Refunds made in PayPal are reflected on the order, and the customer is emailed (EM-03)
 - Edit prices, the pre-order price and shipping charges (BO-31, BO-33). No stock tracking: books are printed on demand
 - **Analytics:** sales funnel report with the number of abandoned checkouts, dashboard summary, top pages, Amazon and library clicks, and exclusion of staff and test activity (RPT-04, RPT-08, RPT-09, BO-04, BO-45)
 
 **Done when:** Laurie handles a practice order from email alert to shipped without help, and the funnel report matches a scripted set of test visits and orders.
+
+**Status, 2026-12-23: code done and tested locally; waits on the owner's setup and Laurie's practice run.** Staff sign-in with an authenticator app (built, and turned off for now at Laurie's request); dashboard with the work waiting and the last 30 days; orders by tab (to sign, ready to mail, pre-orders, needs attention, shipped, unpaid, refunded) with search and filters; the order page with its history, notes, and corrections to the address and dedications; a printable signing sheet; packing slips without prices and an address spreadsheet; marking parcels signed and shipped, one at a time or together, with the buyer's shipping email and the tracking number sent to PayPal; refunds made in PayPal recorded with the buyer's email; prices, pre-order prices and shipping with "are you sure?" for unusual changes and a cache purge; reports with the funnel, abandoned checkouts, top pages, Amazon and library clicks and payment failures. Tested: each back-office change in the database and the memory store; the report in SQL against the TypeScript version; in the browser, sign-in (wrong password, wrong code, first-time set-up, non-staff), refusals without a sign-in or from another site, a practice order from alert to shipped, a refund, a price change, and the funnel against scripted visits and a real checkout.
+
+Owner's setup (step by step in [STAGE_4_SETUP.md](STAGE_4_SETUP.md)): push the migration to test; turn off sign-ups and check the authenticator option in Supabase Auth; add `NUXT_SUPABASE_PUBLISHABLE_KEY` to Netlify's test contexts; add Laurie with `scripts/staff.ts`; then Laurie's practice order, a sandbox refund and a price change on `Design`.
+
+Still open: the Netlify cache purge and `scripts/staff.ts` are tested only on a computer, not yet against Netlify and the test project; the funnel check on real data waits for the practice run.
 
 ### Stage 5: Launch
 

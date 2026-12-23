@@ -31,6 +31,13 @@ export default defineNuxtConfig({
     dataStore: '',
     supabaseUrl: '',
     supabaseSecretKey: '',
+    /** The project's publishable key, for staff sign-in on the server (stage 4). Never sent to the browser */
+    supabasePublishableKey: '',
+    /**
+     * Whether staff sign-in asks for a 6-digit code from an authenticator app after the password (BO-01). Off at
+     * Laurie's request: set NUXT_STAFF_MFA=true to turn it back on. Everything for it stays in place.
+     */
+    staffMfa: false,
     /** MailerLite API key, and the group IDs for each signup interest as JSON (server/utils/mailerlite.ts) */
     mailerliteApiKey: '',
     mailerliteGroups: '',
@@ -77,6 +84,7 @@ export default defineNuxtConfig({
     '/cart': cached,
     '/checkout': { ssr: false, ...neverCached },
     '/order/**': { ssr: false, ...neverCached },
+    '/admin': { ssr: false, headers: { ...neverCached.headers, 'x-robots-tag': 'noindex' } },
     '/admin/**': { ssr: false, headers: { ...neverCached.headers, 'x-robots-tag': 'noindex' } },
     '/api/**': neverCached,
   },
