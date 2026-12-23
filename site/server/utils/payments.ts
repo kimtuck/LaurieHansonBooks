@@ -1,5 +1,5 @@
 import type { CaptureResult } from './orders'
-import { toCents, type PayPal, type PayPalCapture } from './paypal'
+import { PAYPAL_CARRIERS, toCents, type PayPal, type PayPalCapture } from './paypal'
 import type { Store } from './store'
 import { deliverOutbox, type EmailConfig } from './email'
 
@@ -50,6 +50,7 @@ const ourOrderId = (resource: Resource): string | null => {
  */
 export async function processWebhook(store: Store, paypal: PayPal, event: { event_type: string; resource: Resource }, config: SettleConfig): Promise<string> {
   const resource = event.resource ?? {}
+  if (event.event_type === 'PAYMENT.CAPTURE.REFUNDED') return processRefund(store, resource, config)
   const orderId = ourOrderId(resource)
   if (!orderId) return 'not ours'
   switch (event.event_type) {
@@ -92,11 +93,79 @@ export async function processWebhook(store: Store, paypal: PayPal, event: { even
     case 'CHECKOUT.ORDER.VOIDED':
       return (await store.markOrderFailed(orderId, 'voided at PayPal')) ? 'failed' : 'nothing to do'
     default:
-      // Refunds, reversals and anything else are applied to orders in stage 4. Until then the notification stays
-      // unprocessed in webhook_events, so stage 4 can replay it from its saved payload
+      // Reversals (disputes) and anything else stay unprocessed in webhook_events, with their saved payload, for a
+      // person to look at in PayPal; nothing here acts on them yet
       return KEPT
   }
 }
+
+/**
+ * A refund made in PayPal (EM-03). The resource is the refund; its "up" link names the capture it refunds, which is
+ * how we find the order. Recorded once; the buyer's email goes straight away.
+ */
+async function processRefund(store: Store, refund: Resource, config: SettleConfig): Promise<string> {
+  const up = (refund.links as { rel?: string; href?: string }[] | undefined)?.find((l) => l.rel === 'up')?.href
+  const captureId = up?.match(/\/captures\/([^/?]+)/)?.[1]
+  const amountCents = centsOrNull(refund.amount?.value)
+  if (!captureId || !refund.id || amountCents === null || amountCents <= 0) return KEPT
+  const result = await store.recordRefund(decodeURIComponent(captureId), String(refund.id), amountCents, String(refund.status ?? 'COMPLETED'))
+  if (result.status === 'unknown_capture') return 'not ours'
+  if (result.status === 'recorded' && result.orderId) await deliverOutbox(store, config, { forId: { orderId: result.orderId } })
+  return `refund ${result.status}`
+}
+
+/**
+ * Notifications that were saved but not finished: the server stopped halfway, or PayPal gave up resending. Each is
+ * processed again, as PayPal would; a reversal stays kept until someone acts on it.
+ */
+export async function replayWebhooks(store: Store, paypal: PayPal, config: SettleConfig, now = new Date(), limit = 10): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {}
+  const add = (k: string) => (counts[k] = (counts[k] ?? 0) + 1)
+  // Give the delivery that is still running a few minutes first
+  for (const saved of await store.unprocessedWebhookEvents(new Date(now.getTime() - 5 * 60_000), MAX_WEBHOOK_ATTEMPTS, limit)) {
+    const attempts = saved.attempts + 1
+    try {
+      const result = await processWebhook(store, paypal, saved.payload, config)
+      await store.markWebhookEvent(saved.id, attempts, result === KEPT ? 'kept: not acted on yet' : null)
+      add(result === KEPT ? 'kept' : 'processed')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      await store.markWebhookEvent(saved.id, attempts, message).catch(() => {})
+      add('error')
+    }
+  }
+  return counts
+}
+
+/**
+ * Tell PayPal the tracking numbers of parcels just shipped (TECHNICAL_DESIGN §5: PayPal may hold a new seller's
+ * money until it sees tracking). Best effort: a refusal is logged and never undoes the shipping. Returns how many
+ * PayPal accepted.
+ */
+export async function sendTrackingToPayPal(store: Store, paypal: PayPal, shipped: { id: string; tracking: string }[], carrier: string): Promise<number> {
+  if (!PAYPAL_CARRIERS[carrier.toLowerCase()]) return 0
+  let sent = 0
+  const orders = new Map<string, Awaited<ReturnType<Store['admin']['getOrder']>>>()
+  for (const { id, tracking } of shipped) {
+    if (!tracking.trim()) continue
+    try {
+      const orderId = (await store.admin.packingSlips([id]))[0]?.orderId
+      if (!orderId) continue
+      if (!orders.has(orderId)) orders.set(orderId, await store.admin.getOrder(orderId))
+      const order = orders.get(orderId)
+      const capture = order?.payments.find((p) => p.status === 'COMPLETED') ?? order?.payments[0]
+      if (!order?.paypalOrderId || !capture) continue
+      await paypal.addTracking({ paypalOrderId: order.paypalOrderId, captureId: capture.captureId, trackingNumber: tracking.trim(), carrier })
+      sent++
+    } catch (error) {
+      console.warn(`[ship] tracking for shipment ${id} not sent to PayPal:`, error instanceof Error ? error.message : error)
+    }
+  }
+  return sent
+}
+
+/** After this many tries a notification is left for a person (it stays in webhook_events with its last error) */
+export const MAX_WEBHOOK_ATTEMPTS = 10
 
 /** What processWebhook returns for a notification it saved but didn't act on: left unprocessed, for later */
 export const KEPT = 'kept for later'

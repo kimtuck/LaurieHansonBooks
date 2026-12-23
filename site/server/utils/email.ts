@@ -1,10 +1,11 @@
+import { trackingUrl } from '#shared/order'
 import { expectedLabel, formatCents } from '#shared/catalog'
 import { groupItems } from '#shared/order'
 import { orderToken, type OrderDetail, type OutboxEmail, type SavedInquiry } from './orders'
 import type { Store } from './store'
 
 /**
- * Order and inquiry emails through Resend (PRD EM-01, EM-04, EM-05, POST-01, POST-04; TECHNICAL_DESIGN §5).
+ * Order and inquiry emails through Resend (PRD EM-01 to EM-05, POST-01, POST-04; TECHNICAL_DESIGN §5).
  * Every email is first saved in `email_outbox`; this sends what's waiting there. Without an API key (a developer's
  * machine) emails are printed to the console instead. Everything a buyer typed is escaped (SEC-06).
  */
@@ -139,6 +140,73 @@ export function ownerPaymentReview(order: OrderDetail, config: EmailConfig): Mes
   return { subject, text, html: layout(`<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(text)}</pre>`) }
 }
 
+/** To the buyer, when a shipment is marked shipped (EM-02) */
+export function orderShipped(order: OrderDetail, shipment: OrderDetail['shipments'][number], statusUrl: string | null): Message {
+  const many = shipment.titles.length > 1
+  const subject = `Your signed ${many ? 'books are' : 'book is'} on the way, ${order.label}`
+  const link = trackingUrl(shipment.carrier, shipment.tracking)
+  const how = shipment.carrier === 'Hand delivered'
+    ? 'Laurie is delivering it by hand.'
+    : `Sent${shipment.carrier ? ` by ${shipment.carrier}` : ''}${shipment.tracking ? `, tracking number ${shipment.tracking}` : ''}.`
+  const waiting = order.shipments.some((s) => s.id !== shipment.id && s.status === 'waiting_for_release')
+  const text = [
+    `Dear ${order.name},`,
+    '',
+    `Good news: Laurie has signed your ${many ? 'books' : 'book'} and ${many ? 'they are' : 'it is'} on the way to:`,
+    ...addressLines(order),
+    '',
+    ...shipment.titles.map((t) => `- ${t}`),
+    '',
+    how,
+    link ? `Track it: ${link}` : '',
+    waiting ? 'Your pre-ordered book follows when it is released; we will email you then too.' : '',
+    statusUrl ? `\nSee your order at any time: ${statusUrl}` : '',
+    '',
+    'Thank you for reading!',
+    '— Laurie',
+  ].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n')
+  const html = layout(`
+<h1 style="font-size:24px;margin:0 0 16px">Your signed ${many ? 'books are' : 'book is'} on the way</h1>
+<p>Dear ${escapeHtml(order.name)},</p>
+<p>Good news: Laurie has signed your ${many ? 'books' : 'book'} and ${many ? 'they are' : 'it is'} on the way to:</p>
+<p style="margin-left:14px">${addressLines(order).map(escapeHtml).join('<br>')}</p>
+<ul>${shipment.titles.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
+<p>${escapeHtml(how)}${link ? ` <a href="${escapeHtml(link)}" style="color:#9a5f12;font-weight:bold">Track it</a>` : ''}</p>
+${waiting ? '<p>Your pre-ordered book follows when it is released; we will email you then too.</p>' : ''}
+${statusUrl ? `<p><a href="${escapeHtml(statusUrl)}" style="color:#9a5f12">See your order at any time</a></p>` : ''}
+<p>Thank you for reading!</p>
+<p style="font-family:'Caveat',cursive;font-size:22px;margin:0">— Laurie</p>`)
+  return { subject, text, html }
+}
+
+/** To the buyer, when a refund made in PayPal is recorded (EM-03) */
+export function orderRefunded(order: OrderDetail, refund: OrderDetail['refunds'][number], statusUrl: string | null): Message {
+  const full = order.paymentStatus === 'refunded'
+  const subject = `Your refund for order ${order.label}`
+  const lines = [
+    `Dear ${order.name},`,
+    '',
+    `We have refunded ${formatCents(refund.amountCents)} for order ${order.label}.`,
+    'PayPal returns it to the account or card you paid with. Your bank may take a few days to show it.',
+    full ? 'The order is now fully refunded, so nothing more will be sent.' : '',
+    statusUrl ? `\nSee your order at any time: ${statusUrl}` : '',
+    '',
+    'Questions? Just reply to this email.',
+    '— Laurie',
+  ]
+  const text = lines.filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n')
+  const html = layout(`
+<h1 style="font-size:24px;margin:0 0 16px">Your refund for order ${escapeHtml(order.label)}</h1>
+<p>Dear ${escapeHtml(order.name)},</p>
+<p>We have refunded <strong>${formatCents(refund.amountCents)}</strong> for order ${escapeHtml(order.label)}.
+PayPal returns it to the account or card you paid with. Your bank may take a few days to show it.</p>
+${full ? '<p>The order is now fully refunded, so nothing more will be sent.</p>' : ''}
+${statusUrl ? `<p><a href="${escapeHtml(statusUrl)}" style="color:#9a5f12">See your order at any time</a></p>` : ''}
+<p>Questions? Just reply to this email.</p>
+<p style="font-family:'Caveat',cursive;font-size:22px;margin:0">— Laurie</p>`)
+  return { subject, text, html }
+}
+
 const INQUIRY_TYPES: Record<SavedInquiry['type'], string> = {
   general: 'Message',
   order: 'Question about an order',
@@ -227,6 +295,10 @@ export async function deliverOutbox(
           message = ownerPaymentReview(order, config)
           replyTo = order.email
         }
+        const shipment = order?.shipments.find((s) => s.id === email.shipmentId)
+        if (order && shipment && email.template === 'order_shipped') message = orderShipped(order, shipment, statusUrlFor(config, order.id))
+        const refund = order?.refunds.find((r) => r.id === email.refundId)
+        if (order && refund && email.template === 'order_refunded') message = orderRefunded(order, refund, statusUrlFor(config, order.id))
       } else if (email.inquiryId) {
         const inquiry = await store.getInquiry(email.inquiryId)
         if (inquiry) {
@@ -236,7 +308,7 @@ export async function deliverOutbox(
       }
       const attempts = email.attempts + 1
       if (!message) {
-        await store.recordEmail(email.id, attempts, { ok: false, error: 'Nothing to send: order or inquiry missing', final: true })
+        await store.recordEmail(email.id, attempts, { ok: false, error: 'Nothing to send: its order, shipment, refund or inquiry is missing', final: true })
         continue
       }
       const result = await sendEmail(config, email.recipient, message, email.idempotencyKey, replyTo, fetcher)

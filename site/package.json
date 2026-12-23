@@ -19,6 +19,8 @@
     "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/nunito-sans": "^5.3.1",
+    "@netlify/functions": "^7.1.1",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "isbot": "^5.2.6",
     "nuxt": "^4.7.1",

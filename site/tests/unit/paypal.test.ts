@@ -146,3 +146,29 @@ describe('selectPayPal (SEC-08)', () => {
     expect(() => selectPayPal({}, local)).toThrow(PayPalConfigError)
   })
 })
+
+describe('tracking numbers', () => {
+  const recorder = () => {
+    const calls: { url: string; init: RequestInit }[] = []
+    const fetcher = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init })
+      if (url.endsWith('/v1/oauth2/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }))
+      return new Response(JSON.stringify({ id: 'X' }), { status: 201 })
+    }) as unknown as typeof fetch
+    return { calls, fetcher }
+  }
+
+  it("go to the order's track address with PayPal's carrier name, and PayPal doesn't email the buyer", async () => {
+    const { calls, fetcher } = recorder()
+    await createPayPal('sandbox', 'id', 'secret', 'wh', fetcher).addTracking({ paypalOrderId: 'ORDER 1', captureId: 'CAP1', trackingNumber: '9400 1000', carrier: 'USPS' })
+    const track = calls.at(-1)!
+    expect(track.url).toBe('https://api-m.sandbox.paypal.com/v2/checkout/orders/ORDER%201/track')
+    expect(JSON.parse(String(track.init.body))).toEqual({ capture_id: 'CAP1', tracking_number: '94001000', carrier: 'USPS', notify_payer: false })
+  })
+
+  it('are skipped for hand delivery', async () => {
+    const { calls, fetcher } = recorder()
+    await createPayPal('sandbox', 'id', 'secret', 'wh', fetcher).addTracking({ paypalOrderId: 'O', captureId: 'C', trackingNumber: 'x', carrier: 'Hand delivered' })
+    expect(calls).toEqual([])
+  })
+})

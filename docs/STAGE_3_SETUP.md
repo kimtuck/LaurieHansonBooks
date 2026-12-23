@@ -198,7 +198,7 @@ On the live site, Netlify runs `check-payments` every 15 minutes. It records pay
 curl.exe -X POST -H "x-internal-secret: <test internal secret>" https://design--lauriehansonbookssite.netlify.app/api/internal/reconcile
 ```
 
-You should get a short answer like `{"payments":{},"emails":0,"signups":0}`. A `404` means the secret doesn't match what Netlify holds: the site answers "not found" on purpose, so it gives nothing away.
+You should get a short answer like `{"payments":{},"notifications":{},"emails":0,"signups":0}` (`notifications` arrived with stage 4). A `404` means the secret doesn't match what Netlify holds: the site answers "not found" on purpose, so it gives nothing away.
 
 ## 8. Later, before launch: the live site
 

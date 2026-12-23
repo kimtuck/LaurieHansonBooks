@@ -12,7 +12,7 @@ const secretKey = process.env.LOCKDOWN_SECRET_KEY
 
 const TABLES = [
   'books', 'editions', 'retail_links', 'shipping_rule', 'settings', 'staff', 'events', 'signups', 'inquiries',
-  'orders', 'order_items', 'shipments', 'payments', 'webhook_events', 'email_outbox', 'tax_rates',
+  'orders', 'order_items', 'shipments', 'payments', 'webhook_events', 'email_outbox', 'tax_rates', 'audit_log', 'refunds',
 ]
 /** Each function with arguments that match its signature, so a refusal means "not allowed", not "no such function" */
 const FUNCTIONS: [string, Record<string, unknown>][] = [
@@ -20,6 +20,17 @@ const FUNCTIONS: [string, Record<string, unknown>][] = [
   ['touch_updated_at', {}],
   ['create_pending_order', { p_order: {} }],
   ['save_inquiry', { p_inquiry: {}, p_owner_email: null }],
+  ['admin_list_orders', { p: {} }],
+  ['admin_counts', {}],
+  ['admin_set_shipment_status', { p_ids: [], p_status: 'ready', p_staff: {} }],
+  ['admin_mark_shipped', { p_shipments: [], p_carrier: 'USPS', p_staff: {} }],
+  ['admin_update_address', { p_order: '00000000-0000-4000-8000-000000000000', p_ship: {}, p_staff: {} }],
+  ['admin_update_dedication', { p_item: '00000000-0000-4000-8000-000000000000', p_dedication: '', p_staff: {} }],
+  ['admin_set_order_test', { p_order: '00000000-0000-4000-8000-000000000000', p_test: true, p_staff: {} }],
+  ['admin_update_edition', { p_edition: '00000000-0000-4000-8000-000000000000', p: {}, p_staff: {} }],
+  ['admin_update_shipping', { p_base_cents: 0, p_per_book_cents: 0, p_staff: {} }],
+  ['record_refund', { p_capture_id: 'X', p_refund_id: 'R', p_amount_cents: 1, p_status: 'COMPLETED' }],
+  ['admin_report', { p_from: '2026-01-01T00:00:00Z', p_to: '2026-02-01T00:00:00Z', p_include_test: true }],
   [
     'record_capture',
     { p_order_id: '00000000-0000-4000-8000-000000000000', p_capture_id: 'X', p_status: 'COMPLETED', p_amount_cents: 1, p_currency: 'USD', p_fee_cents: null, p_owner_email: null },

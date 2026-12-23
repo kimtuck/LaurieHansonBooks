@@ -32,6 +32,18 @@ export const Shipped: Story = {
   },
 }
 
+/** A carrier with no tracking page on the site: the number is shown as plain text, without a link */
+export const TrackingWithoutLink: Story = {
+  args: {
+    order: {
+      ...paidOrder,
+      items: paidOrder.items.slice(0, 1),
+      expectedRelease: null,
+      shipments: [{ status: 'shipped', carrier: 'Local courier', tracking: 'LC-20417', shippedAt: '2026-12-28T15:00:00Z', titles: ["Treasure's Gift"] }],
+    },
+  },
+}
+
 /** A dedication with HTML in it is shown as typed, never run (SEC-06) */
 export const DedicationWithMarkup: Story = {
   args: { order: { ...paidOrder, items: [{ ...paidOrder.items[0]!, dedication: 'For <b>Emma</b> <script>alert(1)</script>' }] } },

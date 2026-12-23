@@ -3,6 +3,7 @@ import { BOOK_SELECT, toCatalogBooks, type BookRow, type CatalogBook } from '#sh
 import { priceCart, type PricingData, type PricedEdition, type TaxRate } from '#shared/pricing'
 import type { FulfilmentStatus, OrderViewItem, OrderViewShipment, PaymentStatus } from '#shared/order'
 import type { EventRow } from './events'
+import { createMemoryAdmin, createSupabaseAdmin, FAKE_STAFF, type AdminStore, type MemoryAuditEntry } from './admin'
 import {
   orderLabel,
   type CaptureInput,
@@ -13,12 +14,13 @@ import {
   type OutboxEmail,
   type PendingOrderInput,
   type PendingOrderResult,
+  type RefundResult,
   type SavedInquiry,
 } from './orders'
 import snapshot from '../data/catalog-snapshot.json'
 
 /**
- * Everything the server reads or writes goes through a Store (docs/TECHNICAL_DESIGN.md Â§2).
+ * Everything the server reads or writes goes through a Store (docs/TECHNICAL_DESIGN.md §2).
  * - `supabase`: the real database, through supabase-js and the secret key. Steps that must happen together are database functions.
  * - `memory`: for `npm run dev` without a database, and for the browser tests. Refused on Netlify.
  */
@@ -46,8 +48,7 @@ export interface Store {
   recordCapture(input: CaptureInput): Promise<CaptureResult>
   /** Marks a pending order failed. False when it wasn't pending */
   markOrderFailed(id: string, reason: string): Promise<boolean>
-  /** Sets a pending order aside for the owner to check by hand. False when it wasn't pending */
-  /** Sets a pending order aside for the owner, and queues the owner's email about it when an address is given */
+  /** Sets a pending order aside for the owner, and queues the owner's email about it when an address is given. False when it wasn't pending */
   markOrderForReview(id: string, reason: string, ownerEmail: string | null): Promise<boolean>
   /** Pending orders created before `before`, oldest first, for the scheduled check */
   listPendingOrders(before: Date, limit: number): Promise<OrderRecord[]>
@@ -61,6 +62,13 @@ export interface Store {
   /** Saves a contact message and queues its notification to the owner, when an address is set */
   saveInquiry(row: InquiryRow, ownerEmail: string | null): Promise<SavedInquiry>
   getInquiry(id: string): Promise<SavedInquiry | null>
+
+  /** Saves a refund made in PayPal; a completed one updates the order and queues the buyer's email (`record_refund`) */
+  recordRefund(captureId: string, refundId: string, amountCents: number, status: string): Promise<RefundResult>
+  /** Notifications saved but not finished, received before `before`, oldest first, for the scheduled check */
+  unprocessedWebhookEvents(before: Date, maxAttempts: number, limit: number): Promise<{ id: string; payload: any; attempts: number }[]>
+  /** The back office (stage 4): see admin.ts */
+  admin: AdminStore
 }
 
 /** A row for `public.signups` */
@@ -117,7 +125,7 @@ const DETAIL_COLUMNS =
   'id,number,payment_status,email,name,phone,ship_name,ship_line1,ship_line2,ship_city,ship_state,ship_postal,marketing_opt_in,' +
   'books_cents,shipping_cents,tax_cents,total_cents,test,created_at,paid_at,' +
   'order_items(position,title,book_slug,format,preorder,price_cents,dedication,shipment_id),' +
-  'shipments(id,status,carrier,tracking,shipped_at,created_at)'
+  'shipments(id,status,carrier,tracking,shipped_at,created_at),refunds(id,amount_cents,status,created_at)'
 
 interface DetailRow {
   id: string
@@ -142,13 +150,15 @@ interface DetailRow {
   paid_at: string | null
   order_items: { position: number; title: string; book_slug: string; format: OrderViewItem['format']; preorder: boolean; price_cents: number; dedication: string; shipment_id: string | null }[]
   shipments: { id: string; status: FulfilmentStatus; carrier: string | null; tracking: string | null; shipped_at: string | null; created_at: string }[]
+  refunds: { id: string; amount_cents: number; status: string; created_at: string }[]
 }
 
 function toOrderDetail(r: DetailRow, expectedRelease: string | null): OrderDetail {
   const items = [...r.order_items].sort((a, b) => a.position - b.position)
-  const shipments: OrderViewShipment[] = [...r.shipments]
+  const shipments: OrderDetail['shipments'] = [...r.shipments]
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((s) => ({
+      id: s.id,
       status: s.status,
       carrier: s.carrier,
       tracking: s.tracking,
@@ -167,6 +177,7 @@ function toOrderDetail(r: DetailRow, expectedRelease: string | null): OrderDetai
     ship: { name: r.ship_name, line1: r.ship_line1, line2: r.ship_line2, city: r.ship_city, state: r.ship_state, postal: r.ship_postal },
     items: items.map((i) => ({ title: i.title, bookSlug: i.book_slug, format: i.format, preorder: i.preorder, priceCents: i.price_cents, dedication: i.dedication })),
     shipments,
+    refunds: (r.refunds ?? []).filter((x) => x.status === 'COMPLETED').map((x) => ({ id: x.id, amountCents: x.amount_cents, createdAt: x.created_at })),
     booksCents: r.books_cents,
     shippingCents: r.shipping_cents,
     taxCents: r.tax_cents,
@@ -392,7 +403,7 @@ export function createSupabaseStore(url: string, secretKey: string): Store {
     async pendingEmails(maxAttempts, limit, forId) {
       let query = client
         .from('email_outbox')
-        .select('id,idempotency_key,template,recipient,order_id,inquiry_id,attempts')
+        .select('id,idempotency_key,template,recipient,order_id,inquiry_id,shipment_id,refund_id,attempts')
         .eq('status', 'pending')
         .lt('attempts', maxAttempts)
       if (forId?.orderId) query = query.eq('order_id', forId.orderId)
@@ -406,6 +417,8 @@ export function createSupabaseStore(url: string, secretKey: string): Store {
         recipient: m.recipient,
         orderId: m.order_id,
         inquiryId: m.inquiry_id,
+        shipmentId: m.shipment_id,
+        refundId: m.refund_id,
         attempts: m.attempts,
       }))
     },
@@ -429,6 +442,25 @@ export function createSupabaseStore(url: string, secretKey: string): Store {
       const { created_at, ...rest } = data
       return { ...rest, createdAt: created_at } as SavedInquiry
     },
+    async recordRefund(captureId, refundId, amountCents, status) {
+      const { data, error } = await client.rpc('record_refund', { p_capture_id: captureId, p_refund_id: refundId, p_amount_cents: amountCents, p_status: status })
+      if (error) fail('record_refund', error)
+      const r = data as Record<string, any>
+      return { status: r.status, orderId: r.order_id, paymentStatus: r.payment_status }
+    },
+    async unprocessedWebhookEvents(before, maxAttempts, limit) {
+      const { data, error } = await client
+        .from('webhook_events')
+        .select('id,payload,attempts')
+        .is('processed_at', null)
+        .lt('received_at', before.toISOString())
+        .lt('attempts', maxAttempts)
+        .order('received_at')
+        .limit(limit)
+      if (error) fail('webhook_events', error)
+      return data ?? []
+    },
+    admin: createSupabaseAdmin(client),
   }
 }
 
@@ -447,17 +479,24 @@ export interface MemoryOrder {
   failureReason: string | null
   visitId: string | null
   source: string | null
-  items: { editionId: string; dedication: string; preorder: boolean; format: string }[]
+  /** In the order of detail.items; `shipmentId` is one of detail.shipments' IDs */
+  items: { id: string; editionId: string; dedication: string; preorder: boolean; format: string; shipmentId: string | null }[]
 }
 
 export interface MemoryState {
   events: EventRow[]
   signups: MemorySignup[]
   orders: MemoryOrder[]
-  payments: { orderId: string; captureId: string; status: string; amountCents: number }[]
-  webhookEvents: { id: string; type: string; processed: boolean; attempts: number }[]
-  outbox: (OutboxEmail & { status: 'pending' | 'sent' | 'failed' })[]
+  payments: { orderId: string; captureId: string; status: string; amountCents: number; feeCents: number | null; refundedCents: number; createdAt: string }[]
+  refunds: { id: string; captureId: string; orderId: string; amountCents: number; status: string; createdAt: string }[]
+  webhookEvents: { id: string; type: string; processed: boolean; attempts: number; payload: unknown; receivedAt: string }[]
+  outbox: (OutboxEmail & { status: 'pending' | 'sent' | 'failed'; createdAt: string; sentAt: string | null })[]
   inquiries: SavedInquiry[]
+  audit: MemoryAuditEntry[]
+  /** Today's prices; the back office changes them */
+  pricing: PricingData
+  /** The catalog the pages show; price changes are copied into it */
+  books: CatalogBook[]
 }
 
 /** Pricing data from the catalog snapshot: the print editions, today's shipping rule and limits, no tax */
@@ -487,12 +526,15 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
     signups: [],
     orders: [],
     payments: [],
+    refunds: [],
     webhookEvents: [],
     outbox: [],
     inquiries: [],
+    audit: [],
+    pricing: snapshotPricing(books),
+    books: structuredClone(books),
     number: 1000,
   }
-  const pricing = snapshotPricing(books)
   const byToken = (hash: string) => state.orders.find((o) => o.tokenHash === hash)
   const byId = (id: string) => state.orders.find((o) => o.detail.id === id)
   const record = (o: MemoryOrder): OrderRecord => ({
@@ -504,10 +546,24 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
     createdAt: o.detail.createdAt,
     test: o.detail.test,
   })
-  const queue = (key: string, template: OutboxEmail['template'], recipient: string, ids: { orderId?: string; inquiryId?: string }) => {
+  const queue = (key: string, template: OutboxEmail['template'], recipient: string, ids: { orderId?: string; inquiryId?: string; shipmentId?: string; refundId?: string }) => {
     if (state.outbox.some((m) => m.idempotencyKey === key)) return
-    state.outbox.push({ id: crypto.randomUUID(), idempotencyKey: key, template, recipient, orderId: ids.orderId ?? null, inquiryId: ids.inquiryId ?? null, attempts: 0, status: 'pending' })
+    state.outbox.push({
+      id: crypto.randomUUID(),
+      idempotencyKey: key,
+      template,
+      recipient,
+      orderId: ids.orderId ?? null,
+      inquiryId: ids.inquiryId ?? null,
+      shipmentId: ids.shipmentId ?? null,
+      refundId: ids.refundId ?? null,
+      attempts: 0,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      sentAt: null,
+    })
   }
+  const log = (entry: Omit<MemoryAuditEntry, 'at'>) => state.audit.push({ ...entry, at: new Date().toISOString() })
 
   return Object.assign(state, {
     kind: 'memory' as const,
@@ -531,7 +587,7 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
         .map((s) => ({ id: s.id, email: s.email, interest: s.interest, attempts: s.attempts }))
     },
     async loadCatalog() {
-      return structuredClone(books)
+      return structuredClone(state.books)
     },
     async insertEvents(rows: EventRow[]) {
       const seen = new Set(state.events.map((e) => e.id))
@@ -541,7 +597,7 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
     },
 
     async loadPricing() {
-      return structuredClone(pricing)
+      return structuredClone(state.pricing)
     },
     async createPendingOrder(o: PendingOrderInput): Promise<PendingOrderResult> {
       const existing = byId(o.id)
@@ -549,6 +605,7 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
         const d = existing.detail
         return { status: 'existing', id: d.id, number: Number(d.label.slice(3)), booksCents: d.booksCents, shippingCents: d.shippingCents, taxCents: d.taxCents, totalCents: d.totalCents, paypalOrderId: existing.paypalOrderId, paymentStatus: d.paymentStatus, sameBuyer: d.email === o.email.trim().toLowerCase() }
       }
+      const pricing = state.pricing
       if (!o.items.length) return { status: 'empty' }
       if (o.items.length > pricing.settings.maxCopiesPerOrder) return { status: 'over_limit' }
       // One line per copy, the way the database receives them
@@ -565,7 +622,7 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
         failureReason: null,
         visitId: o.visitId,
         source: o.source,
-        items: lines.map((l, i) => ({ editionId: l.editionId, dedication: o.items[i]!.dedication, preorder: l.preorder, format: l.format })),
+        items: lines.map((l, i) => ({ id: crypto.randomUUID(), editionId: l.editionId, dedication: o.items[i]!.dedication, preorder: l.preorder, format: l.format, shipmentId: null })),
         detail: {
           id: o.id,
           label: orderLabel(number),
@@ -578,6 +635,7 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
           ship: { ...o.ship, state: o.ship.state.toUpperCase() },
           items: lines.map((l) => ({ title: l.bookTitle, bookSlug: l.bookSlug, format: l.format, preorder: l.preorder, priceCents: l.unitPriceCents, dedication: l.dedications[0] ?? '' })),
           shipments: [],
+          refunds: [],
           ...totals,
           createdAt: new Date().toISOString(),
           paidAt: null,
@@ -604,7 +662,7 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
       const number = Number(o.detail.label.slice(3))
       const payment = state.payments.find((p) => p.captureId === c.captureId)
       if (payment) payment.status = c.status
-      else state.payments.push({ orderId: c.orderId, captureId: c.captureId, status: c.status, amountCents: c.amountCents })
+      else state.payments.push({ orderId: c.orderId, captureId: c.captureId, status: c.status, amountCents: c.amountCents, feeCents: c.feeCents, refundedCents: 0, createdAt: new Date().toISOString() })
       if (c.status !== 'COMPLETED') return { status: 'not_completed', changed: false, number }
       if (c.amountCents !== o.detail.totalCents || c.currency !== 'USD') {
         if (o.detail.paymentStatus === 'pending' || o.detail.paymentStatus === 'failed') {
@@ -616,10 +674,14 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
       if (o.detail.paymentStatus !== 'pending' && o.detail.paymentStatus !== 'failed') return { status: 'already_paid', changed: false, number }
       o.detail.paymentStatus = 'paid'
       o.detail.paidAt = new Date().toISOString()
-      const now = o.detail.items.filter((i) => i.format !== 'ebook' && !i.preorder)
-      const later = o.detail.items.filter((i) => i.format !== 'ebook' && i.preorder)
-      if (now.length) o.detail.shipments.push({ status: 'to_sign', carrier: null, tracking: null, shippedAt: null, titles: now.map((i) => i.title) })
-      if (later.length) o.detail.shipments.push({ status: 'waiting_for_release', carrier: null, tracking: null, shippedAt: null, titles: later.map((i) => i.title) })
+      // As record_capture does: what can ship now in one shipment, pre-orders in another
+      for (const [preorder, status] of [[false, 'to_sign'], [true, 'waiting_for_release']] as const) {
+        const copies = o.items.filter((i) => i.format !== 'ebook' && i.preorder === preorder)
+        if (!copies.length) continue
+        const id = crypto.randomUUID()
+        for (const copy of copies) copy.shipmentId = id
+        o.detail.shipments.push({ id, status, carrier: null, tracking: null, shippedAt: null, titles: copies.map((c) => o.detail.items[o.items.indexOf(c)]!.title) })
+      }
       queue(`order-${c.orderId}-confirmation`, 'order_confirmation', o.detail.email, { orderId: c.orderId })
       if (c.ownerEmail) queue(`order-${c.orderId}-owner-alert`, 'owner_order_alert', c.ownerEmail, { orderId: c.orderId })
       return { status: 'paid', changed: true, number }
@@ -645,9 +707,9 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
         .slice(0, limit)
         .map(record)
     },
-    async saveWebhookEvent(e: { id: string; type: string }) {
+    async saveWebhookEvent(e: { id: string; type: string; payload: unknown }) {
       let saved = state.webhookEvents.find((w) => w.id === e.id)
-      if (!saved) state.webhookEvents.push((saved = { id: e.id, type: e.type, processed: false, attempts: 0 }))
+      if (!saved) state.webhookEvents.push((saved = { id: e.id, type: e.type, processed: false, attempts: 0, payload: e.payload, receivedAt: new Date().toISOString() }))
       return { processed: saved.processed, attempts: saved.attempts }
     },
     async markWebhookEvent(id: string, attempts: number, error: string | null) {
@@ -661,13 +723,14 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
         .filter((m) => m.status === 'pending' && m.attempts < maxAttempts)
         .filter((m) => (!forId?.orderId || m.orderId === forId.orderId) && (!forId?.inquiryId || m.inquiryId === forId.inquiryId))
         .slice(0, limit)
-        .map(({ status: _status, ...m }) => m)
+        .map(({ status: _status, createdAt: _c, sentAt: _s, ...m }) => m)
     },
     async recordEmail(id: string, attempts: number, result: { ok: true; resendId: string | null } | { ok: false; error: string; final: boolean }) {
       const m = state.outbox.find((x) => x.id === id)
       if (!m) return
       m.attempts = attempts
       m.status = result.ok ? 'sent' : result.final ? 'failed' : 'pending'
+      if (result.ok) m.sentAt = new Date().toISOString()
     },
     async saveInquiry(row: InquiryRow, ownerEmail: string | null) {
       const saved: SavedInquiry = { ...row, id: crypto.randomUUID(), createdAt: new Date().toISOString() }
@@ -678,6 +741,41 @@ export function createMemoryStore(books: CatalogBook[] = snapshot.books as Catal
     async getInquiry(id: string) {
       return state.inquiries.find((i) => i.id === id) ?? null
     },
+    async recordRefund(captureId: string, refundId: string, amountCents: number, status: string): Promise<RefundResult> {
+      const payment = state.payments.find((p) => p.captureId === captureId)
+      if (!payment) return { status: 'unknown_capture' }
+      const o = byId(payment.orderId)!
+      const existing = state.refunds.find((r) => r.id === refundId)
+      if (existing?.status === 'COMPLETED') return { status: 'already', orderId: o.detail.id, paymentStatus: o.detail.paymentStatus }
+      if (existing) Object.assign(existing, { status, amountCents })
+      else state.refunds.push({ id: refundId, captureId, orderId: o.detail.id, amountCents, status, createdAt: new Date().toISOString() })
+      if (status !== 'COMPLETED') return { status: 'not_completed', orderId: o.detail.id, paymentStatus: o.detail.paymentStatus }
+
+      const done = state.refunds.filter((r) => r.status === 'COMPLETED')
+      payment.refundedCents = done.filter((r) => r.captureId === captureId).reduce((n, r) => n + r.amountCents, 0)
+      const refunded = done.filter((r) => r.orderId === o.detail.id).reduce((n, r) => n + r.amountCents, 0)
+      const paid = state.payments.filter((p) => p.orderId === o.detail.id && p.status === 'COMPLETED').reduce((n, p) => n + p.amountCents, 0)
+      if (['paid', 'partly_refunded', 'refunded'].includes(o.detail.paymentStatus)) {
+        o.detail.paymentStatus = refunded >= Math.max(paid, o.detail.totalCents) ? 'refunded' : 'partly_refunded'
+      }
+      o.detail.refunds.push({ id: refundId, amountCents, createdAt: new Date().toISOString() })
+      log({ orderId: o.detail.id, staffId: null, actor: 'PayPal', action: 'refunded', subject: refundId, details: { amount_cents: amountCents, capture: captureId, refunded_cents: refunded } })
+      if (o.detail.paymentStatus === 'refunded') {
+        for (const s of o.detail.shipments.filter((x) => x.status !== 'shipped' && x.status !== 'cancelled')) {
+          log({ orderId: o.detail.id, staffId: null, actor: 'PayPal', action: 'shipment_status', subject: s.id, details: { from: s.status, to: 'cancelled' } })
+          s.status = 'cancelled'
+        }
+      }
+      queue(`refund-${refundId}`, 'order_refunded', o.detail.email, { orderId: o.detail.id, refundId })
+      return { status: 'recorded', orderId: o.detail.id, paymentStatus: o.detail.paymentStatus }
+    },
+    async unprocessedWebhookEvents(before: Date, maxAttempts: number, limit: number) {
+      return state.webhookEvents
+        .filter((w) => !w.processed && w.attempts < maxAttempts && new Date(w.receivedAt) < before)
+        .slice(0, limit)
+        .map((w) => ({ id: w.id, payload: w.payload, attempts: w.attempts }))
+    },
+    admin: createMemoryAdmin(state, { log, queue, staff: FAKE_STAFF }),
   })
 }
 

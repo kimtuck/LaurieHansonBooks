@@ -160,17 +160,20 @@ PayPal sits behind a small server module (`createOrder`, `capture`, `getOrder`, 
 
 **Built in stage 3, for reference:** pricing rules are in `shared/pricing.ts` and repeated in `create_pending_order`; a database test checks they agree, including tax rounding (rates are stored in millionths, so the sums are exact). The order's ID is made by the checkout page for each attempt, so pressing Pay twice makes one order. PayPal is in `server/utils/paypal.ts`; `server/utils/payments.ts` turns captures and notifications into records. A stand-in PayPal (`NUXT_PAYPAL_MODE=fake`) runs the browser tests; the server refuses it on Netlify and on live (SEC-08). The browser tests read what was saved from `/api/internal/memory`, which answers only with the memory store, itself refused on Netlify.
 
-**Pre-orders:** capturing the money when the order is placed is right, since an authorization lasts at most 29 days. PayPal may hold funds for a new seller until tracking is added, so stage 4 sends tracking numbers to PayPal when an order ships.
+**Pre-orders:** capturing the money when the order is placed is right, since an authorization lasts at most 29 days. PayPal may hold funds for a new seller until tracking is added, so marking a parcel shipped with a USPS, UPS or FedEx tracking number also sends it to PayPal (`sendTrackingToPayPal`, best effort, with `notify_payer: false`, since our own shipping email tells the buyer).
 
 ## 6. Staff sign-in
 
-Supabase Auth with an authenticator app, run entirely **on the server** with `@supabase/ssr` (not the `@nuxtjs/supabase` module).
+Supabase Auth with an authenticator app, run entirely **on the server** with `@supabase/ssr` (not the `@nuxtjs/supabase` module). Built in stage 4 (`server/utils/staff-auth.ts`, `server/middleware/admin.ts`).
 
-- Server routes handle sign-in, setting up the authenticator, the code check and sign-out. The session is in `httpOnly`, `Secure`, `SameSite=Lax` cookies, set only by `/api/admin/*`.
-- Server middleware on `/admin/**` and `/api/admin/**` checks the verified token (`auth.getClaims()`), requires the second factor (`aal2`), and looks the person up in `staff`. Hiding a button is never the protection.
-- Every admin request that changes something checks the `Origin` header (SEC-06).
-- Back-office pages are drawn in the browser (`ssr: false`).
-- Public registration is off. Supabase Auth sends its emails through Resend, because the built-in mailer allows only a few an hour. *Confirm that limit.*
+- Server routes handle sign-in, setting up the authenticator, the code check and sign-out (`/api/admin/auth/*`). The session is in `httpOnly`, `SameSite=Lax` cookies (`Secure` over HTTPS), set only by those routes. They use the project's **publishable** key (`NUXT_SUPABASE_PUBLISHABLE_KEY`), never the secret one, so a sign-in can only ever act as that person.
+- Server middleware on `/admin/**` and `/api/admin/**` checks the verified token (`auth.getClaims()`), requires the second factor (`aal2`) when that is turned on, and looks the person up in `staff`. Each admin route checks again (`requireStaff`), and price changes require the `owner` role. Hiding a button is never the protection.
+- Every admin request that changes something checks the `Origin` header (SEC-06), before anything else.
+- **The code step is off for now, at Laurie's request**: the password alone signs in. It is a runtime setting (`staffMfa`, `NUXT_STAFF_MFA=true` turns it on) and all of the code for it stays in place and tested; the browser tests turn it on with a cookie that only the memory store's stand-in sign-in honours. With it off, a stolen password is enough to get in, so staff passwords are long generated ones.
+- An authenticator can be set up only by someone signed in with their password who has none yet; replacing one is done by the developer (`scripts/staff.ts reset-authenticator`), so a stolen password alone can never swap it.
+- Back-office pages are drawn in the browser (`ssr: false`), are never cached, and are sent with `X-Robots-Tag: noindex`.
+- Public registration is off. Staff are added, given passwords, and removed with `scripts/staff.ts`, run by the developer with the secret key. The back office sends no sign-in emails, so the Supabase mailer's limit doesn't matter.
+- **Stand-in:** alongside the memory store (browser tests, a developer's machine), a fake sign-in with three fixed people and the code `123456` replaces Supabase Auth (`FAKE_STAFF` in `server/utils/admin.ts`). It can't run on Netlify, because the memory store can't.
 
 ## 7. Event log
 
@@ -182,7 +185,7 @@ Columns: ID, time, name, schema version, visit ID, page, book, edition, pre-orde
 - Log the first page load and every in-site page change, once each.
 - Source, medium and campaign are separate columns. Without tags, source is the referring website and medium is `referral` or `search`.
 - **Protecting the allowance:** running out of Netlify credits takes the whole site offline, so abuse of `/api/events` matters more than its normal volume. The route refuses requests from other sites (`Origin`, `Sec-Fetch-Site`), bodies over about 8 KB, and anything that fails a schema check (valibot or zod). It skips bots using the `isbot` package. A Netlify usage alert warns early; moving to the $9 plan is the agreed quick fix. Checked 2026-12-21: the Free plan allows two code-based rate-limit rules per project, set in a function's own `config` (not in `netlify.toml`). Nuxt's server is one function, so the rule for this route is added in stage 2 and tested on a preview. Netlify emails at 50%, 75% and 100% of the month's credits; whether the Free plan gets those emails is unconfirmed, so the owner checks **Usage & billing** now and then. Nothing about the IP address is saved.
-- **Our own devices:** opening any page with `?lhb-device=ours` sets a browser flag that marks events as test; `?lhb-device=reset` clears it. Signing in as staff will set it too (stage 4).
+- **Our own devices:** opening any page with `?lhb-device=ours` sets a browser flag that marks events as test; `?lhb-device=reset` clears it. Signing in to the back office sets it too.
 - **Opt-out:** a switch on the privacy page sets a browser flag that stops collection.
 - **Signups:** `signup` is logged when the form is sent. Confirmed totals come from MailerLite, and the report shows both.
 
@@ -238,3 +241,16 @@ None open. **Settled 2026-12-20:**
 - A pre-order is charged like any other book: one shipping charge at purchase (§5).
 - 10 copies and 150 characters are the right limits; they're settings (§5).
 - No early signup page; signups wait for the new site.
+
+## 12. Back office
+
+Built in stage 4. Pages in `site/app/pages/admin/`, routes in `site/server/api/admin/`, shared shapes and checks in `site/shared/admin.ts`.
+
+- **Every change goes through one database function** (`admin_*` in `20261223000100_back_office.sql`), which checks the move is allowed, makes it, and writes a line to `audit_log` in the same transaction: who, what, and the value before. Lines written together keep their order (`clock_timestamp()`). The order page shows them as its history. Notes are audit lines too.
+- **Shipments** move `to_sign → ready → shipped`, with `on_hold`, `cancelled` and early release as side moves (`SHIPMENT_MOVES`; the database checks them again). Only paid or partly refunded orders move. Marking shipped queues the buyer's email (`shipment-<id>-shipped`, so it is sent once) and sends tracking to PayPal (§5).
+- **Corrections:** an address until everything has shipped; a dedication until its copy has shipped. Tax isn't recalculated.
+- **Refunds** are made in PayPal. `PAYMENT.CAPTURE.REFUNDED` goes to `record_refund`, which saves the refund once, sets the order to refunded or partly refunded, cancels unshipped parcels on a full refund, and queues the buyer's email. Notifications that were saved but not finished are replayed by the 15-minute check (`replayWebhooks`, up to 10 tries).
+- **Prices and shipping** (owner only): unusual changes (free, above the list price, more than double, less than half) reply `409` with warnings until sent again with `confirm`. Putting a pre-order on sale releases the parcels waiting only for that book. After saving, Netlify's cache is purged by tag (`purgeCache` from `@netlify/functions`, which needs no token inside a Netlify function); if the purge fails, pages catch up within the hour, and checkout always reprices from the database.
+- **Reports** (`admin_report`, mirrored in `shared/reports.ts` and checked against it in the database tests): counts visits, not events; a visit counts for every step before the furthest it reached; paid comes from orders, not browser events. An abandoned checkout is a visit that began checkout and had no paid order 24 hours later. Days are Minnesota days. On live, test orders and test events (our devices) are left out; on test sites they are included, and the screen says so. Rates on fewer than 100 visits are marked as too few to judge.
+- **Packing slips** never show prices. The address spreadsheet guards against spreadsheet formulas.
+

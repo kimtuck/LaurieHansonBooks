@@ -14,7 +14,9 @@ export default defineEventHandler(async (event) => {
   }
   const store = useStore()
   const settle = emailConfig(event)
-  const payments = await reconcilePending(store, usePayPal(), settle)
+  const paypal = usePayPal()
+  const payments = await reconcilePending(store, paypal, settle)
+  const notifications = await replayWebhooks(store, paypal, settle)
   // Small batches keep a run within the function's time limit; the next run, 15 minutes later, picks up the rest
   const emails = await deliverOutbox(store, settle, { limit: 20 })
 
@@ -26,5 +28,5 @@ export default defineEventHandler(async (event) => {
       if (result.ok) signups++
     }
   }
-  return { payments, emails, signups }
+  return { payments, notifications, emails, signups }
 })
