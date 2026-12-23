@@ -147,13 +147,8 @@ describe('snapshot', () => {
 })
 
 describe('loadCatalog', () => {
-  const failing = (loadCatalog: Store['loadCatalog']): Store => ({
-    kind: 'supabase',
-    loadCatalog,
-    insertEvents: async () => 0,
-    saveSignup: async () => ({ id: 'x', synced: false, attempts: 0 }),
-    recordSignupSync: async () => {},
-  })
+  // A memory store whose catalog read is replaced: only loadCatalog matters here
+  const failing = (loadCatalog: Store['loadCatalog']): Store => ({ ...createMemoryStore(), kind: 'supabase', loadCatalog })
 
   it('uses the database when it answers', async () => {
     const store = createMemoryStore(toCatalogBooks([row({})]))

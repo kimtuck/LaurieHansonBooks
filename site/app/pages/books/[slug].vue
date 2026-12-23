@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ageLabel, expectedLabel, isPreorder, paragraphs } from '#shared/catalog'
+import { bookData } from '#shared/structured'
 import { galleryFor } from '~/data/books'
 import { testimonials } from '~/data/testimonials'
 
@@ -43,6 +44,8 @@ const details = computed(() => {
 const title = computed(() => b.value.seoTitle ?? `${b.value.title} by Laurie Hanson | Signed copies`)
 const description = computed(() => b.value.seoDescription ?? b.value.blurb)
 useSeoMeta({ title, description, ogTitle: title, ogDescription: description, ogType: 'book' })
+const siteUrl = useRuntimeConfig().public.siteUrl.replace(/\/$/, '')
+useJsonLd(() => bookData(b.value, siteUrl))
 
 const track = useTrack()
 onMounted(() => track('book_view', { book: b.value.slug }))
@@ -72,7 +75,7 @@ onMounted(() => track('book_view', { book: b.value.slug }))
         <p v-if="b.illustrator" class="credit">Written by Laurie Hanson · Illustrated by {{ b.illustrator }}</p>
         <p v-else class="credit">Written by Laurie Hanson</p>
       </div>
-      <BuyPanel class="buy" :book="b" />
+      <BuyPanel class="buy" :book="b" :ordering-paused="orderingPaused" />
     </div>
 
     <section v-if="notYetOut" id="notify" class="wrap notify" aria-labelledby="notify-title">

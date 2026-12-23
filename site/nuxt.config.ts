@@ -21,7 +21,7 @@ export default defineNuxtConfig({
   },
   /**
    * Set with NUXT_* environment variables (see .env.example). Only `public` reaches the browser:
-   * the site's address and, from stage 3, the PayPal client ID.
+   * the site's address and the PayPal client ID.
    *
    * Netlify gives the variables in netlify.toml to the build only, not to the running site. So the two set there
    * (siteEnv, siteIndexable) are read here and built in. Never do that with a key: keys are read when the site runs.
@@ -34,12 +34,32 @@ export default defineNuxtConfig({
     /** MailerLite API key, and the group IDs for each signup interest as JSON (server/utils/mailerlite.ts) */
     mailerliteApiKey: '',
     mailerliteGroups: '',
+    /** PayPal (stage 3): 'sandbox', 'live', or 'fake' (local and the browser tests only). Empty: sandbox when a client ID is set */
+    paypalMode: '',
+    paypalClientId: '',
+    paypalSecret: '',
+    /** The webhook's ID in PayPal's developer dashboard, for checking notifications' signatures */
+    paypalWebhookId: '',
+    /** Resend, for order and contact emails. Empty: emails are printed to the console */
+    resendApiKey: '',
+    emailFrom: '',
+    emailReplyTo: '',
+    /** Who gets new-order alerts and contact messages (EM-04, EM-05) */
+    ownerEmail: '',
+    /** What a charge is called on a bank statement, shown in the confirmation (POST-01). Empty: a general line */
+    statementName: '',
+    /** Key for order-status links (server/utils/orders.ts). Required on Netlify; changing it breaks links already sent */
+    orderTokenKey: '',
+    /** Shared with netlify/functions/check-payments.mts, for /api/internal/reconcile */
+    internalSecret: '',
     /** 'local', 'test' or 'live'. Events from anything but live are marked as test. */
     siteEnv: process.env.NUXT_SITE_ENV || 'local',
     public: {
       siteUrl: '',
       /** Becomes true at launch (LCH). Until then search engines are told to stay out. */
       siteIndexable: process.env.NUXT_PUBLIC_SITE_INDEXABLE === 'true',
+      /** PayPal's public client ID, for its buttons in the browser */
+      paypalClientId: '',
     },
   },
   routeRules: {
@@ -53,6 +73,7 @@ export default defineNuxtConfig({
     '/privacy': cached,
     '/contact': cached,
     '/signed-up': cached,
+    '/sitemap.xml': cached,
     '/cart': cached,
     '/checkout': { ssr: false, ...neverCached },
     '/order/**': { ssr: false, ...neverCached },

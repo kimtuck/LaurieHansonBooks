@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ageRange, currentPriceCents, expectedLabel, formatCents, isPreorder } from '#shared/catalog'
+import { organization } from '#shared/structured'
 import { testimonials } from '~/data/testimonials'
 
 const { books, orderingPaused } = await useCatalog()
@@ -8,6 +9,7 @@ const title = 'Laurie Hanson Books | Signed golden retriever stories for childre
 const description =
   "Golden retriever stories by Laurie Hanson for ages 2 to 18. Laurie signs every copy, with your own message inside if you'd like."
 useSeoMeta({ title, description, ogTitle: title, ogDescription: description, ogType: 'website' })
+useJsonLd(organization(useRuntimeConfig().public.siteUrl.replace(/\/$/, '')))
 
 const steps = [
   { title: 'Write your message', text: "Add a dedication to each copy in your cart, or leave it blank for Laurie's signature only." },
