@@ -71,6 +71,8 @@ export interface AdminStore {
   /** Copies waiting to be signed, by book, oldest order first (BO-12) */
   signingSheet(): Promise<SigningCopy[]>
   packingSlips(shipmentIds: string[]): Promise<PackingSlip[]>
+  /** Every parcel signed and waiting to be mailed, oldest paid order first: what "print all ready to mail" prints */
+  readyShipmentIds(): Promise<string[]>
   priceSheet(): Promise<PriceSheet>
   /** Null for an unknown edition. `released`: shipments that were waiting only for this book */
   updateEdition(id: string, values: EditionValues, actor: Actor): Promise<{ bookSlug: string; released: number } | null>
@@ -247,6 +249,19 @@ export function createSupabaseAdmin(client: SupabaseClient): AdminStore {
         paidAt: s.orders.paid_at,
       }))
       return ids.map((id) => slips.find((s) => s.shipmentId === id)).filter((s): s is PackingSlip => !!s)
+    },
+    async readyShipmentIds() {
+      const { data, error } = await client
+        .from('shipments')
+        .select('id,orders!inner(paid_at,created_at,payment_status)')
+        .eq('status', 'ready')
+        .in('orders.payment_status', PAID)
+        .limit(1000)
+      if (error) fail('shipments', error)
+      return (data as Record<string, any>[])
+        .map((s) => ({ id: s.id as string, at: (s.orders.paid_at ?? s.orders.created_at) as string }))
+        .sort((a, b) => a.at.localeCompare(b.at))
+        .map((s) => s.id)
     },
     async priceSheet() {
       const [editions, shipping] = await Promise.all([
@@ -535,6 +550,13 @@ export function createMemoryAdmin(
           items: o.items.flatMap((item, i) => (item.shipmentId === s.id ? [{ title: o.detail.items[i]!.title, dedication: o.detail.items[i]!.dedication }] : [])),
           paidAt: o.detail.paidAt,
         }))
+    },
+    async readyShipmentIds() {
+      return state.orders
+        .filter((o) => PAID.includes(o.detail.paymentStatus))
+        .flatMap((o) => o.detail.shipments.filter((s) => s.status === 'ready').map((s) => ({ id: s.id, at: o.detail.paidAt ?? o.detail.createdAt })))
+        .sort((a, b) => a.at.localeCompare(b.at))
+        .map((s) => s.id)
     },
     async priceSheet() {
       return {

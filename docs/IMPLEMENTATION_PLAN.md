@@ -152,7 +152,7 @@ Still open: Apple Pay and Google Pay (CHK-07) wait for PayPal's approval; sales 
 
 **Done when:** Laurie handles a practice order from email alert to shipped without help, and the funnel report matches a scripted set of test visits and orders.
 
-**Status, 2026-12-23: code done and tested locally; waits on the owner's setup and Laurie's practice run.** Staff sign-in with an authenticator app (built, and turned off for now at Laurie's request); dashboard with the work waiting and the last 30 days; orders by tab (to sign, ready to mail, pre-orders, needs attention, shipped, unpaid, refunded) with search and filters; the order page with its history, notes, and corrections to the address and dedications; a printable signing sheet; packing slips without prices and an address spreadsheet; marking parcels signed and shipped, one at a time or together, with the buyer's shipping email and the tracking number sent to PayPal; refunds made in PayPal recorded with the buyer's email; prices, pre-order prices and shipping with "are you sure?" for unusual changes and a cache purge; reports with the funnel, abandoned checkouts, top pages, Amazon and library clicks and payment failures. Tested: each back-office change in the database and the memory store; the report in SQL against the TypeScript version; in the browser, sign-in (wrong password, wrong code, first-time set-up, non-staff), refusals without a sign-in or from another site, a practice order from alert to shipped, a refund, a price change, and the funnel against scripted visits and a real checkout.
+**Status, 2026-12-24: done.** The owner confirmed nothing is left in stage 4. (Earlier note, 2026-12-23: code done and tested locally; waits on the owner's setup and Laurie's practice run.) Staff sign-in with an authenticator app (built, and turned off for now at Laurie's request); dashboard with the work waiting and the last 30 days; orders by tab (to sign, ready to mail, pre-orders, needs attention, shipped, unpaid, refunded) with search and filters; the order page with its history, notes, and corrections to the address and dedications; a printable signing sheet; packing slips without prices and an address spreadsheet; marking parcels signed and shipped, one at a time or together, with the buyer's shipping email and the tracking number sent to PayPal; refunds made in PayPal recorded with the buyer's email; prices, pre-order prices and shipping with "are you sure?" for unusual changes and a cache purge; reports with the funnel, abandoned checkouts, top pages, Amazon and library clicks and payment failures. Tested: each back-office change in the database and the memory store; the report in SQL against the TypeScript version; in the browser, sign-in (wrong password, wrong code, first-time set-up, non-staff), refusals without a sign-in or from another site, a practice order from alert to shipped, a refund, a price change, and the funnel against scripted visits and a real checkout.
 
 Owner's setup (step by step in [STAGE_4_SETUP.md](STAGE_4_SETUP.md)): push the migration to test; turn off sign-ups and check the authenticator option in Supabase Auth; add `NUXT_SUPABASE_PUBLISHABLE_KEY` to Netlify's test contexts; add Laurie with `scripts/staff.ts`; then Laurie's practice order, a sandbox refund and a price change on `Design`.
 
@@ -162,13 +162,20 @@ Still open: the Netlify cache purge and `scripts/staff.ts` are tested only on a 
 
 - Real low-value purchases and refunds with each payment method (LCH-01)
 - **TODO, blocks launch: fix and test email from Resend to corporate mail.** On 2026-12-23 a test order's confirmation to `robert.hanson@solutiondesign.com` showed **Delivered** in Resend but never reached the inbox (a copy to a Gmail address arrives fine; the Bcc to the owner is fine). Already tried without effect: checking Junk, the sender's SPF and DKIM, and a DMARC record (`p=none`) on the domain. Next: ask the recipient's IT for a mail trace using the Resend message ID and ask for `mail.lauriehansonbooks.com` to be allowed; test other corporate and consumer providers (Outlook.com, Yahoo, iCloud) and mail-tester.com; if it still fails, consider a dedicated sending domain with warm-up, or a different sending setup. Done when order, shipping and refund emails reach a corporate inbox and an Outlook.com inbox.
-- Old orders imported and checked against PayPal (MIG-02 to MIG-04). Needs the export from stage 0. Past customers aren't added to the newsletter (MIG-05)
+- ~~Old orders imported and checked against PayPal (MIG-02 to MIG-05)~~ **Dropped by the owner, 2026-12-24:** no old orders or customers are imported. The stage 0 backup (MIG-01) is the only record of them
 - Short owner's guide and technical runbook (NFR-27)
 - Search Console, error alerts and the daily analytics check switched on
-- Domain moved to the new Netlify project, with the old one kept ready to restore (LCH-04). The old database is retired once the import is verified (MIG-06)
+- Domain moved to the new Netlify project, with the old one kept ready to restore (LCH-04). The old database is retired once real orders have gone through the new site (MIG-06)
 - Remaining LCH items, with final approval from Laurie
 
 **Done when:** a real order has gone from payment to shipping on the new site, and it appears in the funnel report.
+
+**Status, 2026-12-24: the code and the writing are done; the launch itself waits on the owner and on the blockers below.** Step by step in [STAGE_5_SETUP.md](STAGE_5_SETUP.md). Built and tested:
+- **Owner's guide and technical runbook (NFR-27):** [OWNER_GUIDE.md](OWNER_GUIDE.md) and [RUNBOOK.md](RUNBOOK.md). The developer's contact line in the guide is still blank.
+- **Daily check of the live site:** `ops/workflows/daily-check.yml` for the operations repository: the main pages answer, the site is open to search engines, and a test visit is saved.
+- Already in the site from earlier stages: the redirect map (SEO-04), `sitemap.xml` and `robots.txt` (SEO-05), and the switch from hidden to live in `netlify.toml`.
+
+Still for the owner (each is a section of the setup guide): the blockers in §1 of that guide (sales tax, order emails reaching company inboxes, Laurie's approvals, the PayPal live app); the live database; Netlify's live values; real low-value payments (LCH-01); Laurie's mock order (LCH-05); the switch and the domain move; Search Console and Bing; the operations repository's live secrets; and retiring the old site once real orders have gone through.
 
 ### Stage 6: *Cara Nose It All* release
 *Tied to the release date, expected March 2027.*
@@ -213,7 +220,7 @@ Every other must-have is due by launch, or by the *Cara* release for e-book item
 ## 6. What depends on what
 
 ```
-Stage 0  (independent, except that stage 5 needs its order export)
+Stage 0  (independent)
 Stage 1 → Stage 2 → Stage 3 → Stage 4 → Stage 5 → Stage 7
                                             ↓
                                   Stage 6 (also needs the finished book)

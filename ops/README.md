@@ -16,6 +16,7 @@ These files are templates for the **private operations repository** described in
 | `TEST_DB_URL` | Test project's **session pooler** connection string, with the password | Supabase → Connect → Session pooler ([setup guide §9](../docs/SUPABASE_SETUP.md#9-the-operations-repository)). GitHub's machines have no IPv6, so the direct connection won't work |
 | `LIVE_SUPABASE_URL`, `LIVE_SUPABASE_SECRET_KEY` | The same for the live project | Now |
 | `LIVE_DB_URL` | Live project's session pooler connection string | At launch |
+| `LIVE_SITE_URL` | The live site's address, e.g. `https://lauriehansonbooks.com` | At launch. Until it is set, `daily-check.yml` skips itself |
 | `BACKUP_AGE_RECIPIENT` | The **public** half of the backup key (starts `age1…`) | See below |
 
 ## The backup key
@@ -33,6 +34,7 @@ To open a backup: download it from the workflow run (Artifacts), or from the rep
 | Workflow | When | What |
 |---|---|---|
 | `keep-awake.yml` | Daily | Reads one row from each database, so free projects aren't paused after a week without use |
+| `daily-check.yml` | Daily, from launch | Opens the main pages, checks the site is open to search engines and that the sitemap lists pages, then sends one test visit and confirms the live database saved it |
 | `backup.yml` | Nightly | Copies each database, **restores the copy into a scratch Supabase and checks it**, then encrypts it. Nightly copies are kept 30 days; the copy made on the 1st of each month is kept as a release for 12 months |
 
 *These workflows are untested until the repository and its secrets exist; the first manual runs are the test.*

@@ -140,6 +140,14 @@ test('Laurie takes a practice order from the alert to shipped', async ({ browser
   await expect(page.getByRole('article')).toContainText('For Emma, happy birthday!')
   await expect(page.getByRole('article')).not.toContainText('$')
 
+  // "Print all ready to mail" needs no ticking and shows the same parcel
+  await page.goto('/admin/orders?tab=ready')
+  await page.getByRole('link', { name: /^Print all ready to mail/ }).click()
+  const parcel = page.getByRole('article').filter({ hasText: order.detail.label })
+  await expect(parcel).toContainText('Emma Reader')
+  await expect(parcel).toContainText('For Emma, happy birthday!')
+  await expect(parcel).not.toContainText('$')
+
   // Mark it shipped with a tracking number
   await page.goto(`/admin/orders?tab=ready&q=${encodeURIComponent(email)}`)
   await page.getByRole('checkbox', { name: `Tick order ${order.detail.label}` }).check()

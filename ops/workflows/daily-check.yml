@@ -1,0 +1,74 @@
+# Once a day on the live site (TECHNICAL_DESIGN §8): is it up, is it open to search engines, and are visits being saved?
+# Copy into the private operations repository; see ops/README.md. A failed run emails the owner.
+name: Daily check of the live site
+
+on:
+  schedule:
+    - cron: '41 11 * * *' # daily, early morning in Minnesota
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: ${{ secrets.LIVE_SITE_URL }}
+      DB_URL: ${{ secrets.LIVE_SUPABASE_URL }}
+      DB_KEY: ${{ secrets.LIVE_SUPABASE_SECRET_KEY }}
+      UA: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
+    steps:
+      - name: Skip until launch
+        run: |
+          if [ -z "$SITE" ] || [ -z "$DB_URL" ]; then
+            echo "LIVE_SITE_URL or the live database is not set yet; skipping."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: The pages answer
+        if: env.SKIP != '1'
+        run: |
+          SITE="${SITE%/}"
+          for path in / /books /books/treasures-gift /about /sitemap.xml /robots.txt; do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -A "$UA" "$SITE$path")
+            echo "$path -> $status"
+            [ "$status" = "200" ] || { echo "::error::$SITE$path answered $status"; exit 1; }
+          done
+
+      - name: Search engines are let in
+        if: env.SKIP != '1'
+        run: |
+          SITE="${SITE%/}"
+          # Until launch the site tells search engines to stay out; after it, none of this should remain
+          if curl -sSI --max-time 30 -A "$UA" "$SITE/" | grep -qi '^x-robots-tag:.*noindex'; then
+            echo "::error::The home page still says noindex"; exit 1
+          fi
+          if curl -sS --max-time 30 -A "$UA" "$SITE/" | grep -qi '<meta[^>]*name="robots"[^>]*noindex'; then
+            echo "::error::The home page has a noindex tag"; exit 1
+          fi
+          if curl -sS --max-time 30 -A "$UA" "$SITE/robots.txt" | grep -qix 'disallow: */ *'; then
+            echo "::error::robots.txt closes the whole site"; exit 1
+          fi
+          curl -sS --max-time 30 -A "$UA" "$SITE/sitemap.xml" | grep -q '<loc>' || { echo "::error::sitemap.xml lists no pages"; exit 1; }
+          echo "Open to search engines."
+
+      - name: A visit is saved
+        if: env.SKIP != '1'
+        run: |
+          SITE="${SITE%/}"
+          id=$(cat /proc/sys/kernel/random/uuid)
+          visit=$(cat /proc/sys/kernel/random/uuid)
+          # test: true, so this visit never counts in a report
+          body=$(printf '{"events":[{"id":"%s","name":"page_view","visitId":"%s","page":"/","device":"desktop","source":"daily-check","medium":"none","campaign":null,"firstSource":null,"firstMedium":null,"firstCampaign":null,"test":true}]}' "$id" "$visit")
+          status=$(curl -sS -o /tmp/reply.json -w '%{http_code}' --max-time 30 -A "$UA" -X POST \
+            -H "origin: $SITE" -H 'content-type: application/json' --data "$body" "$SITE/api/events")
+          echo "POST /api/events -> $status $(cat /tmp/reply.json)"
+          [ "$status" = "202" ] || { echo "::error::The site did not accept the visit"; exit 1; }
+          for attempt in 1 2 3 4 5; do
+            row=$(curl -sS --max-time 30 -H "apikey: $DB_KEY" "${DB_URL%/}/rest/v1/events?id=eq.$id&select=id,test")
+            echo "$row" | grep -q "$id" && { echo "Saved: $row"; exit 0; }
+            sleep 5
+          done
+          echo "::error::The visit was accepted but is not in the database"; exit 1

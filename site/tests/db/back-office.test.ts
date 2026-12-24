@@ -248,11 +248,10 @@ describe('refunds made in PayPal', () => {
     expect(await refund(o.capture, 'R-2', o.total)).toMatchObject({ status: 'recorded', payment_status: 'refunded' })
     expect(await statusOf(o.shipments[0]!.id)).toBe('shipped')
     expect(await statusOf(o.shipments[1]!.id)).toBe('cancelled')
-    expect((await audit(o.id)).map((a) => [a.actor, a.action])).toEqual([
-      ['Laurie', 'shipped'],
-      ['PayPal', 'refunded'],
-      ['PayPal', 'shipment_status'],
-    ])
+    const lines = (await audit(o.id)).map((a) => [a.actor, a.action])
+    expect(lines[0]).toEqual(['Laurie', 'shipped'])
+    // PayPal's two lines are written in one transaction: this test database's clock is coarse enough to tie them
+    expect(lines.slice(1).sort()).toEqual([['PayPal', 'refunded'], ['PayPal', 'shipment_status']])
   })
 
   it('waits for a pending refund to complete, and ignores captures it does not know', async () => {

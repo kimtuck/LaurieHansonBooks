@@ -96,6 +96,11 @@ const ids = computed(() => printable.value.map((s) => s.id).join(','))
     </nav>
     <AdminOrderFilters :model-value="filters" :books="books" @update:model-value="setFilters" />
 
+    <p v-if="tab === 'ready' && total > 0" class="printall noprint">
+      <NuxtLink class="abtn" to="/admin/packing?ready=1">Print all ready to mail ({{ total }})</NuxtLink>
+      <span class="muted">Every parcel here, one page each: the books, the dedications and the address. No ticking needed.</span>
+    </p>
+
     <p v-if="message" class="ok" role="status">{{ message }}</p>
     <p v-if="failure" class="alert" role="alert">{{ failure }}</p>
 
@@ -123,6 +128,7 @@ const ids = computed(() => printable.value.map((s) => s.id).join(','))
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; border-bottom: 2px solid var(--paper2); }
 .tabs a { padding: 8px 14px; text-decoration: none; font-weight: 600; border-radius: 10px 10px 0 0; color: var(--ink); }
 .tabs a[aria-current='page'] { background: #fff; box-shadow: inset 0 -3px 0 var(--amber); }
+.printall { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 0 0 14px; }
 .bulk { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
 .pager { display: flex; gap: 24px; }
 </style>

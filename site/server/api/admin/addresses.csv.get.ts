@@ -4,7 +4,7 @@
  */
 export default defineEventHandler(async (event) => {
   await requireStaff(event)
-  const slips = await useStore().admin.packingSlips(shipmentIdsFrom(event))
+  const slips = await useStore().admin.packingSlips(await shipmentIdsForRequest(event))
   const cell = (v: string | number | null) => {
     const s = String(v ?? '')
     return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`

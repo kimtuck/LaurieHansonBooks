@@ -119,6 +119,29 @@ describe('signing and shipping', () => {
   })
 })
 
+describe('everything ready to mail', () => {
+  it('lists only signed, paid parcels, oldest order first', async () => {
+    const first = await paidOrder()
+    const second = await paidOrder()
+    const unsigned = await paidOrder()
+    const shipped = await paidOrder()
+    const parcel = (o: Awaited<ReturnType<typeof paidOrder>>) => o.order.shipments.find((s) => s.status === 'to_sign')!.id
+    // Signed in the opposite order to the orders: the list still follows the orders
+    await store.admin.setShipmentStatus([parcel(second)], 'ready', laurie)
+    await store.admin.setShipmentStatus([parcel(first)], 'ready', laurie)
+    await store.admin.setShipmentStatus([parcel(shipped)], 'ready', laurie)
+    await store.admin.markShipped([{ id: parcel(shipped), tracking: '' }], 'USPS', laurie)
+    const ready = await store.admin.readyShipmentIds()
+    expect(ready.indexOf(parcel(first))).toBeGreaterThanOrEqual(0)
+    expect(ready.indexOf(parcel(first))).toBeLessThan(ready.indexOf(parcel(second)))
+    expect(ready).not.toContain(parcel(unsigned))
+    expect(ready).not.toContain(parcel(shipped))
+    // And they print as slips with the books, dedications and address
+    const slips = await store.admin.packingSlips(ready)
+    expect(slips.find((s) => s.shipmentId === parcel(first))).toMatchObject({ ship: { line1: expect.any(String), postal: expect.any(String) }, items: [{ dedication: 'For Emma' }] })
+  })
+})
+
 describe('prices', () => {
   it("putting a pre-order on sale releases the parcels waiting only for it", async () => {
     const o = await paidOrder()
