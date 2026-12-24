@@ -161,6 +161,7 @@ Still open: the Netlify cache purge and `scripts/staff.ts` are tested only on a 
 ### Stage 5: Launch
 
 - Real low-value purchases and refunds with each payment method (LCH-01)
+- **TODO, blocks launch: fix and test email from Resend to corporate mail.** On 2026-12-23 a test order's confirmation to `robert.hanson@solutiondesign.com` showed **Delivered** in Resend but never reached the inbox (a copy to a Gmail address arrives fine; the Bcc to the owner is fine). Already tried without effect: checking Junk, the sender's SPF and DKIM, and a DMARC record (`p=none`) on the domain. Next: ask the recipient's IT for a mail trace using the Resend message ID and ask for `mail.lauriehansonbooks.com` to be allowed; test other corporate and consumer providers (Outlook.com, Yahoo, iCloud) and mail-tester.com; if it still fails, consider a dedicated sending domain with warm-up, or a different sending setup. Done when order, shipping and refund emails reach a corporate inbox and an Outlook.com inbox.
 - Old orders imported and checked against PayPal (MIG-02 to MIG-04). Needs the export from stage 0. Past customers aren't added to the newsletter (MIG-05)
 - Short owner's guide and technical runbook (NFR-27)
 - Search Console, error alerts and the daily analytics check switched on
@@ -232,6 +233,7 @@ Stage 1 → Stage 2 → Stage 3 → Stage 4 → Stage 5 → Stage 7
 | Stage 3 | What happens if the March date slips (Q21) | Owner | New date emailed, refund offered |
 | Stage 3 | Sales tax, including on e-books (CMP-01) | Accountant | **Blocks launch** |
 | Stage 5 | Privacy, returns and shipping policies approved | Laurie | Blocks launch |
+| Stage 5 | Order emails reaching corporate inboxes (Resend says delivered; see the Stage 5 TODO) | Owner, with the recipient's IT | **Blocks launch** |
 | Stage 6 | Final e-book files, cover and price (Q24) | Laurie | $1.99 placeholder price |
 
 ## 8. Main risks
